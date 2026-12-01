@@ -1,0 +1,15 @@
+Photo-based material maps from Poly Haven, provided under CC0 1.0.
+
+Smooth Concrete Floor by Dimitrios Savva
+https://polyhaven.com/a/smooth_concrete_floor
+
+Walnut Veneer
+https://polyhaven.com/a/walnut_veneer
+
+Poly Wool Herringbone by Rico Cilliers and colormass
+https://polyhaven.com/a/poly_wool_herringbone
+
+Brown Leather by Rob Tuytel
+https://polyhaven.com/a/brown_leather
+
+Albedo, OpenGL normal and roughness maps were resized where appropriate and encoded as WebP.

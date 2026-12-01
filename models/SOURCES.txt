@@ -1,0 +1,9 @@
+The two Innerscene furniture models are public-domain (CC0) GLB assets.
+
+VECTOR Ergonomic Office Chair
+https://www.innerscene.com/tools/library/3d-parts/vector-ergonomic-office-chair-ae299d68
+
+Link Armless Modular Sofa
+https://www.innerscene.com/tools/library/3d-parts/link-armless-modular-sofa-c0827105
+
+The operator console, audio console, trophy vitrines and flute display case were built in Three.js for this site.
