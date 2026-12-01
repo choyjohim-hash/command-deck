@@ -1,0 +1,14 @@
+{
+  "name": "portfolio-control-room",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild experience.js --bundle --minify --target=es2022 --loader:.webp=dataurl --outfile=../dist/room3d.js"
+  },
+  "dependencies": {
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.10"
+  }
+}

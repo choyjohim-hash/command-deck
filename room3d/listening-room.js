@@ -1,0 +1,192 @@
+import {
+  CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial,
+  PlaneGeometry, TorusGeometry
+} from "three";
+import { installAreaLight, installShadowLight } from "./architectural-lighting.js";
+import { installFurniture } from "./furniture-assets.js";
+import { buildAudioHousing, buildFluteCase } from "./museum-furniture.js";
+
+export const listeningRoom = {
+  threshold: 9.15, doorHalfWidth: 2.25, halfWidth: 5.95, end: 18.2,
+  entry: { x: 0, y: 1.72, z: 10 }
+};
+
+const sofa = { x: -4.67, z: 14.32, width: 1.43, depth: 3.6 };
+const casework = { x: 0, z: 17.34, width: 4.35, depth: 0.94 };
+const consoleDesk = { x: 3.86, z: 15.76, width: 2.68, depth: 0.94 };
+export const loungeFurniture = [sofa, casework, consoleDesk];
+
+export function buildListeningRoom({ scene, box, lamp, texture, photograph, pbr, interactables, redraw }) {
+  const surface = (color, roughness = 0.82) => new MeshStandardMaterial({ color, roughness });
+  const lacquer = surface(0x191323);
+  const plum = pbr("concrete", { color: 0x533c49, roughness: 1, relief: 0.4, repeats: [2.4, 1.6] });
+  const charcoal = surface(0x21192b);
+  const textile = (color, repeats) => pbr("wool", {
+    color, repeats, relief: 0.68, roughness: 1, sheen: 0.4, sheenRoughness: 0.83
+  });
+  const violet = textile(0x8b668f, [4, 5]);
+  const linen = textile(0xd3a2ad, [1.5, 1.5]);
+  const rug = textile(0x755479, [15, 11]);
+  const brass = new MeshStandardMaterial({ color: 0xb98c69, roughness: 0.39, metalness: 0.48 });
+  const platinum = new MeshStandardMaterial({ color: 0xf1ebea, roughness: 0.22, metalness: 0.87 });
+  const softGlow = new MeshBasicMaterial({ color: 0xa98cbb, toneMapped: false });
+  const warmGlow = new MeshBasicMaterial({ color: 0xffca92, toneMapped: false });
+  const wood = pbr("walnut", { color: 0xa49280, roughness: 0.77, relief: 0.48 });
+  const floorWood = pbr("walnut", {
+    repeats: [5.2, 6.8], color: 0xad9a87, roughness: 0.82, clearcoat: 0.19, clearcoatRoughness: 0.39
+  });
+  const floor = box(11.98, 0.18, 9.03, 0, -0.094, 13.66, floorWood);
+  floor.receiveShadow = true;
+  for (let x = -5.7; x < 5.9; x += 0.38) box(0.018, 0.003, 8.79, x, 0, 13.69, charcoal);
+  box(12, 4.65, 0.24, 0, 2.325, 18.32, plum);
+  box(12, 0.15, 9.05, 0, 4.63, 13.69, lacquer);
+  for (const direction of [-1, 1]) {
+    box(0.2, 4.65, 9.19, direction * 5.95, 2.325, 13.68, plum);
+    box(0.12, 0.12, 8.9, direction * 5.83, 0.12, 13.71, wood);
+    box(0.075, 0.055, 8.36, direction * 5.77, 4.37, 13.65, softGlow);
+    for (let z = 9.6; z < 18; z += 0.23) {
+      box(0.075, 4.21, 0.056, direction * 5.81, 2.27, z, z < 12.6 ? wood : charcoal);
+    }
+  }
+  box(2.8, 4.65, 0.2, -4.54, 2.325, 9.25, plum);
+  box(2.8, 4.65, 0.2, 4.54, 2.325, 9.25, plum);
+  box(6.15, 0.032, 4.08, -0.9, 0.025, 13.83, rug, scene, 0.014).receiveShadow = true;
+  for (const z of [11.84, 15.82]) box(6.12, 0.012, 0.03, -0.9, 0.047, z, linen);
+
+  installAreaLight(scene, [0, 3.58, 15.1], [0, 2.2, 18.2], [5.0, 1.05], 0xffdabc, 2.4);
+  lamp(0xd5bddd, 18, -3.7, 3.68, 14.46, 7.5);
+  installShadowLight(scene, {
+    color: 0xffe5d0, intensity: 95, origin: [-1.93, 4.44, 13.8], aim: [-1.7, 0, 15.0],
+    angle: Math.PI / 3.1, distance: 10, mapSize: 1536
+  });
+
+  const label = (parent, words, width, height, x, y, z, color = "#f5dcf0") => {
+    const map = texture(768, 160, (c, w, h) => {
+      c.fillStyle = "#20172a";
+      c.fillRect(0, 0, w, h);
+      c.fillStyle = color;
+      c.font = "bold 66px sans-serif";
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillText(words, w / 2, h / 2, w - 46);
+    });
+    const plane = new Mesh(new PlaneGeometry(width, height), new MeshBasicMaterial({ map, toneMapped: false }));
+    plane.position.set(x, y, z);
+    parent.add(plane);
+    return plane;
+  };
+  const faceRoom = (x, y, z) => {
+    const group = new Group();
+    group.position.set(x, y, z);
+    group.rotation.y = Math.PI;
+    scene.add(group);
+    return group;
+  };
+  label(faceRoom(0, 4.05, 18.14), "THE LISTENING ROOM", 4.15, 0.35, 0, 0, 0);
+  const exit = new Group();
+  exit.position.set(0, 3.71, 9.46);
+  scene.add(exit);
+  label(exit, "CONTROL LAB", 2.2, 0.28, 0, 0, 0, "#f7d6ab");
+
+  for (const { x, photo, name, aspect } of [
+    { x: 2.04, photo: "iu-poster.jpg", name: "IU", aspect: 391 / 502 },
+    { x: -2.04, photo: "bruno-poster.jpg", name: "BRUNO MARS", aspect: 1568 / 1959 }
+  ]) {
+    const frame = faceRoom(x, 2.65, 18.13);
+    const imageHeight = 1.82;
+    const imageWidth = imageHeight * aspect;
+    box(1.95, 2.47, 0.095, 0, 0, 0.02, wood, frame, 0.025);
+    box(1.82, 2.34, 0.035, 0, 0, 0.082, charcoal, frame);
+    const print = new Mesh(new PlaneGeometry(imageWidth, imageHeight),
+      new MeshBasicMaterial({ map: photograph(photo), toneMapped: false }));
+    print.position.set(0, 0.119, 0.106);
+    frame.add(print);
+    label(frame, name, 1.57, 0.29, 0, -0.86, 0.11);
+    box(1.34, 0.042, 0.1, 0, 1.28, 0.12, warmGlow, frame);
+  }
+
+  installFurniture({
+    scene, file: "lounge-sofa", redraw, tint: 0x8d6e8b,
+    placements: [{ x: sofa.x, z: sofa.z, yaw: Math.PI / 2, width: 3.49, depth: 1.27 }]
+  });
+
+  const caseBase = faceRoom(0, 0.93, casework.z);
+  const lid = new Group();
+  lid.position.set(0, 0.27, -0.413);
+  caseBase.add(lid);
+  buildFluteCase({ box, cabinet: caseBase, lid, wood, metal: brass, dark: lacquer, fabric: violet, light: warmGlow });
+  label(caseBase, "PLATINUM FLUTE", 1.57, 0.126, 0, -0.216, 0.444, "#f7d6ab");
+  const flute = buildFlute(caseBase, platinum, brass);
+  const pickup = box(4.05, 0.47, 0.79, 0, 0.045, 0.08,
+    new MeshBasicMaterial({ visible: false }), caseBase);
+  pickup.userData.flute = true;
+  interactables.push(pickup);
+
+  const consoleFace = faceRoom(consoleDesk.x, 1.13, consoleDesk.z);
+  box(2.65, 0.545, 0.85, 0, -0.694, -0.03, wood, consoleFace, 0.031).castShadow = true;
+  box(2.68, 0.064, 0.92, 0, -0.388, -0.015, wood, consoleFace, 0.014);
+  box(2.48, 0.12, 0.69, 0, -1.016, -0.037, lacquer, consoleFace, 0.016);
+  for (const x of [-0.645, 0.645]) {
+    box(1.279, 0.462, 0.029, x, -0.686, 0.405, lacquer, consoleFace, 0.008);
+    box(1.252, 0.44, 0.029, x, -0.686, 0.413, wood, consoleFace, 0.008);
+    box(0.216, 0.014, 0.022, x, -0.535, 0.441, brass, consoleFace, 0.006);
+  }
+  buildAudioHousing({ box, parent: consoleFace, metal: brass, dark: lacquer, inner: charcoal });
+  label(consoleFace, "SOUNDTRACK", 1.38, 0.14, 0, 0.143, 0.195);
+  for (const [index, [action, title]] of [["previous", "PREV"], ["toggle", "PLAY / PAUSE"], ["next", "NEXT"], ["load", "LOAD"]].entries()) {
+    const x = (index - 1.5) * 0.56;
+    const cap = new Group();
+    cap.position.set(x, -0.071, 0.2);
+    consoleFace.add(cap);
+    box(0.53, 0.185, 0.047, x, -0.071, 0.189, brass, consoleFace, 0.014);
+    box(0.497, 0.154, 0.058, 0, 0, 0, lacquer, cap, 0.013);
+    box(0.019, 0.011, 0.008, -0.198, 0.043, 0.04, index === 3 ? warmGlow : softGlow, cap, 0.004);
+    const graphic = label(cap, title, 0.47, 0.133, 0, 0, 0.034);
+    graphic.userData.music = { action, title, cap, rest: cap.position.z };
+    interactables.push(graphic);
+  }
+  return { flute, lid };
+}
+
+function buildFlute(parent, metal, accents) {
+  const flute = new Group();
+  flute.position.set(0, 0.126, 0.052);
+  flute.rotation.y = -0.09;
+  parent.add(flute);
+  const metalTube = (radius, length, x, y = 0, z = 0, surface = metal) => {
+    const tube = new Mesh(new CylinderGeometry(radius, radius, length, 24), surface);
+    tube.rotation.z = Math.PI / 2;
+    tube.position.set(x, y, z);
+    flute.add(tube);
+  };
+  const ring = (radius, thickness, x) => {
+    const band = new Mesh(new TorusGeometry(radius, thickness, 10, 28), metal);
+    band.rotation.y = Math.PI / 2;
+    band.position.x = x;
+    flute.add(band);
+  };
+  metalTube(0.053, 3.45, 0);
+  metalTube(0.065, 0.108, -1.24);
+  metalTube(0.017, 2.32, 0.46, 0.043, -0.068);
+  metalTube(0.013, 0.39, 1.49, 0.033, -0.067);
+  for (const x of [-1.716, -0.86, -0.8, 1.21, 1.26, 1.715]) ring(0.055, 0.007, x);
+
+  const dark = new MeshBasicMaterial({ color: 0x292333 });
+  const lip = new Mesh(new CylinderGeometry(0.115, 0.093, 0.02, 28), metal);
+  lip.scale.z = 0.61;
+  lip.position.set(-1.37, 0.047, 0.022);
+  flute.add(lip);
+  const hole = new Mesh(new CylinderGeometry(0.04, 0.04, 0.005, 24), dark);
+  hole.scale.z = 0.68;
+  hole.position.set(-1.37, 0.059, 0.027);
+  flute.add(hole);
+  for (const [index, x] of [-0.64, -0.47, -0.28, -0.08, 0.15, 0.37, 0.59, 0.81, 1.06, 1.30, 1.47, 1.62].entries()) {
+    const radius = index < 9 ? 0.061 : 0.041;
+    const cup = new Mesh(new CylinderGeometry(radius, radius * 0.92, 0.029, 24), metal);
+    cup.rotation.x = -0.28;
+    cup.position.set(x, 0.056, index % 3 === 0 ? 0.004 : 0.032);
+    flute.add(cup);
+    metalTube(0.009, 0.094, x, 0.051, -0.063, accents);
+  }
+  return flute;
+}

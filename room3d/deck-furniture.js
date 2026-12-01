@@ -1,0 +1,123 @@
+import {
+  CatmullRomCurve3, CylinderGeometry, ExtrudeGeometry, Group, Mesh,
+  MeshBasicMaterial, MeshStandardMaterial, Shape, TubeGeometry, Vector3
+} from "three";
+import { installFurniture } from "./furniture-assets.js";
+
+export const chairFootprints = [0.12, -4.36].map((z) => ({ x: 4.13, z, width: 0.87, depth: 0.94 }));
+
+export function buildOperatorDesk({ scene, box, texture, desk, steel, rib, rubber, redraw }) {
+  const console = new Group();
+  console.position.set(desk.x, 0, desk.z);
+  console.rotation.y = -Math.PI / 2;
+  scene.add(console);
+  const laminate = new MeshStandardMaterial({ color: 0x535651, roughness: 0.37, metalness: 0.47 });
+  const front = desk.width / 2;
+  const section = new Shape();
+  section.moveTo(-front, 0.978);
+  section.lineTo(front - 0.14, 0.978);
+  section.quadraticCurveTo(front - 0.03, 0.978, front - 0.013, 1.014);
+  section.quadraticCurveTo(front, 1.05, front - 0.052, 1.059);
+  section.lineTo(-front, 1.059);
+  section.closePath();
+  const workSurface = steel.clone();
+  workSurface.color.setHex(0x8e8981);
+  workSurface.roughness = 0.51;
+  const topMesh = new Mesh(new ExtrudeGeometry(section, {
+    depth: desk.depth - 0.02, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 3,
+    curveSegments: 14
+  }), [laminate, workSurface]);
+  topMesh.position.x = (desk.depth - 0.02) / 2;
+  topMesh.rotation.y = -Math.PI / 2;
+  console.add(topMesh);
+  topMesh.castShadow = topMesh.receiveShadow = true;
+
+  const slat = texture(520, 112, (ctx, w, h) => {
+    ctx.fillStyle = "#1c2227";
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 9; i < h; i += 9) {
+      ctx.fillStyle = i % 18 ? "#262c2f" : "#525c5e";
+      ctx.fillRect(8, i, w - 16, 1);
+    }
+  });
+  const inset = new MeshStandardMaterial({ color: 0x9ba4a9, map: slat, bumpMap: slat, bumpScale: 0.009, roughness: 0.73 });
+  box(desk.depth - 0.24, 0.09, 0.58, 0, 0.909, -0.45, rib, console, 0.019);
+  for (const offset of [-4.9, -2.2, 0.58, 3.3, 4.95]) {
+    const cabinet = box(0.69, 0.74, 0.91, offset, 0.51, -0.20, rib, console, 0.032);
+    cabinet.castShadow = cabinet.receiveShadow = true;
+    box(0.61, 0.64, 0.035, offset, 0.50, 0.264, rubber, console, 0.012);
+    box(0.575, 0.61, 0.037, offset, 0.50, 0.278, inset, console, 0.011);
+    for (const side of [-1, 1]) {
+      box(0.051, 0.036, 0.065, offset + side * 0.145, 0.725, 0.327, steel, console, 0.009);
+      box(0.105, 0.077, 0.54, offset + side * 0.228, 0.061, -0.20, rubber, console, 0.018);
+    }
+    box(0.338, 0.019, 0.027, offset, 0.725, 0.36, steel, console, 0.009);
+    box(0.58, 0.056, 0.66, offset, 0.126, -0.20, steel, console, 0.014);
+  }
+  for (const [offset, count] of [[-4.35, 6], [-2.63, 7], [-0.88, 6], [0.83, 6]]) {
+    box(0.79, 0.036, 0.45, offset, 1.082, 0.28, rubber, console, 0.015);
+    for (let i = 0; i < count; i += 1) {
+      const key = new Mesh(new CylinderGeometry(0.027, 0.033, 0.029, 12), i % 3 ? steel : laminate);
+      key.position.set(offset + (i % 4 - 1.5) * 0.145, 1.113, 0.24 + Math.floor(i / 4) * 0.13);
+      console.add(key);
+    }
+  }
+  for (const offset of [-5.23, 5.43]) installTaskLamp(console, box, offset);
+  installFurniture({
+    scene, file: "operator-chair", redraw,
+    placements: chairFootprints.map(({ x, z }) => ({ x, z, yaw: Math.PI / 2 + 0.09 }))
+  });
+  return topMesh;
+}
+
+function installTaskLamp(parent, box, x) {
+  const brass = new MeshStandardMaterial({ color: 0xa67641, metalness: 0.68, roughness: 0.37 });
+  const light = new MeshBasicMaterial({ color: 0xffd6a8, toneMapped: false });
+  const base = new Mesh(new CylinderGeometry(0.13, 0.14, 0.032, 20), brass);
+  base.position.set(x, 1.088, -0.63);
+  parent.add(base);
+  box(0.028, 0.57, 0.028, x, 1.39, -0.63, brass, parent, 0.01);
+  box(0.029, 0.029, 0.25, x, 1.67, -0.51, brass, parent, 0.012);
+  box(0.57, 0.063, 0.075, x - 0.16, 1.67, -0.39, brass, parent, 0.024);
+  box(0.53, 0.009, 0.055, x - 0.16, 1.634, -0.39, light, parent, 0.004);
+}
+
+export function buildPlantModel({ scene, box, location, steel, rib, black }) {
+  const group = new Group();
+  group.position.set(location.x, 0, location.z);
+  group.rotation.y = -0.15;
+  scene.add(group);
+  const stand = box(1.31, 0.81, 1.09, 0, 0.43, 0, black, group, 0.042);
+  stand.castShadow = true;
+  box(1.35, 0.052, 1.13, 0, 0.848, 0, steel, group, 0.022);
+  box(1.18, 0.03, 0.98, 0, 0.889, 0, rib, group);
+  const brass = new MeshStandardMaterial({ color: 0xb98d5b, metalness: 0.54, roughness: 0.33 });
+  const amber = new MeshBasicMaterial({ color: 0xf5d2a6, toneMapped: false });
+  const columns = [[-0.34, -0.19, 0.73], [0.03, -0.13, 0.6], [0.36, 0.04, 0.44]];
+  for (const [x, z, height] of columns) {
+    const cylinder = new Mesh(new CylinderGeometry(0.058, 0.062, height, 20), steel);
+    cylinder.position.set(x, 0.908 + height / 2, z);
+    group.add(cylinder);
+    box(0.17, 0.02, 0.155, x, 0.911, z, black, group);
+    for (let y = 1.005; y < 0.93 + height; y += 0.15) {
+      const flange = new Mesh(new CylinderGeometry(0.073, 0.073, 0.019, 20), brass);
+      flange.position.set(x, y, z);
+      group.add(flange);
+    }
+  }
+  for (const [left, right, y] of [[columns[0], columns[1], 1.38], [columns[1], columns[2], 1.19]]) {
+    const run = new CatmullRomCurve3([
+      new Vector3(left[0], y, left[1]),
+      new Vector3(left[0], y, 0.26),
+      new Vector3(right[0], y, 0.26),
+      new Vector3(right[0], y, right[1])
+    ], false, "centripetal");
+    group.add(new Mesh(new TubeGeometry(run, 24, 0.018, 10, false), brass));
+  }
+  for (const s of [-1, 1]) {
+    for (const z of [-0.49, 0.49]) box(0.018, 0.83, 0.018, s * 0.585, 1.31, z, steel, group);
+  }
+  box(1.19, 0.023, 0.993, 0, 1.726, 0, steel, group);
+  box(1.13, 0.009, 0.035, 0, 1.705, 0.446, amber, group);
+  return stand;
+}

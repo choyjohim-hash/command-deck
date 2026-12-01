@@ -1,0 +1,601 @@
+import { ACESFilmicToneMapping, PCFShadowMap, PerspectiveCamera, PointLight, PMREMGenerator, Quaternion, Raycaster, Vector2, Vector3, WebGLRenderer } from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { RectAreaLightUniformsLib } from "three/addons/lights/RectAreaLightUniformsLib.js";
+import { bounds, createRoom, deskPanel, obstacles, spawn } from "./space.js";
+import { listeningRoom, loungeFurniture } from "./listening-room.js";
+import { trophyRoom, trophyFurniture } from "./trophy-room.js";
+import { connectFluteKeys } from "./flute-voice.js";
+import { makeArchitecturalRenderer } from "./render-quality.js";
+
+function startExperience() {
+  const canvas = document.querySelector(".room-canvas");
+  const ui = document.querySelector(".walk-controls");
+  const enter = ui.querySelector(".enter-room");
+  const shortcuts = Array.from(document.querySelectorAll("[data-room-shortcut]"));
+  const doorButtons = Array.from(document.querySelectorAll("[data-door-toggle]"));
+  const soundtrack = document.querySelector(".soundtrack");
+  const flutePanel = document.querySelector(".flute-player");
+  const returnFlute = flutePanel.querySelector("[data-return-flute]");
+  const playFluteNote = connectFluteKeys(flutePanel);
+  const reticle = document.querySelector(".room-reticle");
+  const targetLabel = document.querySelector(".room-target");
+  const hint = document.querySelector(".room-play-hint");
+  const root = document.documentElement;
+  RectAreaLightUniformsLib.init();
+  const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+  const { scene, interactables, updateTank, doors, flute, lid } = createRoom(() => { dirty = true; });
+  const doorsByLocation = [
+    { id: "lounge", geometry: doors.lounge, threshold: listeningRoom.threshold, axis: "z", across: "x", center: 0, room: listeningRoom },
+    { id: "trophy", geometry: doors.trophy, threshold: trophyRoom.threshold, axis: "x", across: "z", center: trophyRoom.center, room: trophyRoom }
+  ];
+  for (const door of doorsByLocation) Object.assign(door, { open: false, progress: 0 });
+  const doorFor = (id) => doorsByLocation.find((door) => door.id === id);
+  const camera = new PerspectiveCamera(56, 1, 0.055, 75);
+  camera.position.set(spawn.x, spawn.y, spawn.z);
+  camera.rotation.order = "YXZ";
+  scene.add(camera);
+  const heldFlute = flute.clone();
+  heldFlute.position.set(0.05, -0.34, -1.11);
+  heldFlute.rotation.set(0.31, -0.26, -0.11);
+  heldFlute.scale.setScalar(0.24);
+  heldFlute.visible = false;
+  camera.add(heldFlute);
+  const fluteLight = new PointLight(0xffe8fa, 0, 2.25);
+  fluteLight.position.set(-0.37, 0.38, -0.38);
+  camera.add(fluteLight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.06;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = PCFShadowMap;
+  const reflections = makeReflections(renderer, scene);
+  const architecturalRenderer = makeArchitecturalRenderer(renderer, scene, camera);
+
+  let yaw = spawn.yaw;
+  let pitch = 0.035;
+  let playing = false;
+  let used = false;
+  let pointer;
+  let selected;
+  let station;
+  let originalPose;
+  let flight;
+  let transferring = false;
+  let dirty = true;
+  let previousTime = 0;
+  let holdingFlute = false;
+  const keys = new Set();
+  const movementKeys = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
+  const ray = new Raycaster();
+  const cursor = new Vector2();
+  const velocity = new Vector2();
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const clamp = (value, lower, upper) => Math.max(lower, Math.min(value, upper));
+  const locked = () => document.pointerLockElement === canvas;
+
+  function transferRoom(change) {
+    if (motion.matches) {
+      change();
+      return;
+    }
+    transferring = true;
+    root.classList.add("room-transfer");
+    window.setTimeout(change, 225);
+    window.setTimeout(() => {
+      transferring = false;
+      root.classList.remove("room-transfer");
+    }, 520);
+  }
+
+  function aim(dx, dy) {
+    yaw -= dx * 0.0025;
+    pitch = clamp(pitch - dy * 0.0025, -1.45, 1.45);
+    dirty = true;
+  }
+
+  function updateCamera() {
+    if (!flight && !station) camera.rotation.set(pitch, yaw, 0);
+    camera.updateMatrixWorld(true);
+  }
+
+  function screenPose(display) {
+    const { id, w, h, angle } = display.userData.station;
+    const vertical = Math.tan(camera.fov * Math.PI / 360);
+    const showDesk = id === "telemetry" && canvas.clientWidth >= 820 && camera.aspect >= 1;
+    const width = showDesk ? deskPanel.width : w;
+    const height = showDesk ? deskPanel.height : h;
+    const fit = Math.max(width / (2 * vertical * camera.aspect * 0.94), height / (2 * vertical * 0.82));
+    const distance = angle ? Math.min(5.65, fit) : fit;
+    const rotation = display.getWorldQuaternion(new Quaternion());
+    const position = display.getWorldPosition(new Vector3())
+      .add(new Vector3(0, 0, distance).applyQuaternion(rotation));
+    return { position, rotation };
+  }
+
+  function flyTo(pose, duration, arrive) {
+    flight = {
+      start: performance.now(),
+      duration: motion.matches ? 0 : duration,
+      origin: { position: camera.position.clone(), rotation: camera.quaternion.clone() },
+      destination: pose,
+      arrive
+    };
+    root.classList.add("room-camera-moving");
+    dirty = true;
+  }
+
+  function animateFlight(time) {
+    const { origin, destination, start, duration, arrive } = flight;
+    const progress = duration ? clamp((time - start) / duration, 0, 1) : 1;
+    const eased = progress * progress * (3 - 2 * progress);
+    camera.position.lerpVectors(origin.position, destination.position, eased);
+    camera.quaternion.slerpQuaternions(origin.rotation, destination.rotation, eased);
+    if (progress === 1) {
+      flight = undefined;
+      root.classList.remove("room-camera-moving");
+      arrive();
+    }
+    dirty = true;
+  }
+
+  function presentScreen() {
+    if (!station) return;
+    updateCamera();
+    const { id, w, h } = station.userData.station;
+    const upper = station.localToWorld(new Vector3(-w / 2, h / 2, 0)).project(camera);
+    const lower = station.localToWorld(new Vector3(w / 2, -h / 2, 0)).project(camera);
+    document.dispatchEvent(new CustomEvent("portfolio-screen-ready", {
+      detail: {
+        id,
+        left: (upper.x + 1) * canvas.clientWidth / 2,
+        top: (1 - upper.y) * canvas.clientHeight / 2,
+        width: (lower.x - upper.x) * canvas.clientWidth / 2,
+        height: (upper.y - lower.y) * canvas.clientHeight / 2
+      }
+    }));
+  }
+
+  function chooseAt(position) {
+    updateCamera();
+    ray.setFromCamera(position, camera);
+    return ray.intersectObjects(interactables, false).find(({ object, point, distance }) => {
+      if (object.userData.door) return distance <= 4.2;
+      if (object.userData.flute && distance > 8.4) return false;
+      return doorsByLocation.every(({ threshold, axis, across, center, geometry }) => {
+        const viewerSide = camera.position[axis] - threshold;
+        const objectSide = point[axis] - threshold;
+        if (viewerSide * objectSide >= 0) return true;
+        const fraction = viewerSide / (viewerSide - objectSide);
+        const crossing = camera.position[across] + (point[across] - camera.position[across]) * fraction;
+        return (axis === "z" && crossing > trophyRoom.threshold) || geometry.allowsPassage(crossing - center);
+      });
+    })?.object;
+  }
+
+  function targetTitle(object) {
+    const data = object?.userData;
+    if (data?.door) return doorFor(data.door).open ? "Close door" : "Open door";
+    if (data?.flute) return "Pick up platinum flute";
+    if (data?.exhibit) return data.exhibit.title;
+    return data?.station?.title ?? data?.control?.title ?? data?.music?.title ?? "";
+  }
+
+  function highlight(object) {
+    const title = targetTitle(object);
+    const next = title ? object : undefined;
+    targetLabel.textContent = title;
+    if (next === selected) return;
+    selected?.userData.frame?.color.setHex(0x29423f);
+    selected?.userData.control?.mount.color.setHex(0x354e61);
+    next?.userData.frame?.color.setHex(0xb7fcff);
+    next?.userData.control?.mount.color.setHex(0x96e4f1);
+    selected = next;
+    targetLabel.hidden = !selected || !playing;
+    reticle.classList.toggle("has-target", !!selected);
+    canvas.style.cursor = playing ? "none" : selected ? "pointer" : "";
+    dirty = true;
+  }
+
+  function pointFor(event) {
+    const rect = canvas.getBoundingClientRect();
+    return cursor.set((event.clientX - rect.left) / rect.width * 2 - 1, 1 - (event.clientY - rect.top) / rect.height * 2);
+  }
+
+  function openScreen(object) {
+    const station = object?.userData.station;
+    if (!station) return;
+    document.querySelector(`.room-scene [href="#${station.id}"]`).click();
+  }
+
+  function activate(object) {
+    if (holdingFlute) return;
+    if (object?.userData.exhibit) {
+      setPlaying(false);
+      if (locked()) document.exitPointerLock();
+      document.dispatchEvent(new CustomEvent("portfolio-exhibit-open", { detail: object.userData.exhibit.id }));
+      return;
+    }
+    if (object?.userData.door) {
+      toggleDoor(doorFor(object.userData.door));
+      return;
+    }
+    if (object?.userData.flute) {
+      setHoldingFlute(true);
+      return;
+    }
+    const music = object?.userData.music;
+    if (music) {
+      if (music.action === "load" || !soundtrack.querySelector('input').files.length) {
+        setPlaying(false);
+        if (locked()) document.exitPointerLock();
+        soundtrack.open = true;
+        soundtrack.querySelector('input').focus({ preventScroll: true });
+      } else {
+        document.dispatchEvent(new CustomEvent("room-soundtrack-command", { detail: music.action }));
+        music.cap.position.z = music.rest - 0.028;
+        dirty = true;
+        setTimeout(() => {
+          music.cap.position.z = music.rest;
+          dirty = true;
+        }, 120);
+      }
+      return;
+    }
+    const control = object?.userData.control;
+    if (control) {
+      if (!control.switch) {
+        control.actuator.position.z = control.pressDepth - 0.024;
+        setTimeout(() => { control.actuator.position.z = control.pressDepth; dirty = true; }, 115);
+      }
+      document.dispatchEvent(new CustomEvent("tank-command", { detail: control.action }));
+      if (!station) document.querySelector('.room-scene [href="#telemetry"]').click();
+    } else if (!station) {
+      openScreen(object);
+    }
+  }
+
+  function setPlaying(enabled) {
+    playing = enabled;
+    root.classList.toggle("room-walking", enabled);
+    ui.hidden = enabled;
+    reticle.hidden = !enabled;
+    hint.hidden = !enabled;
+    targetLabel.hidden = !enabled || !selected;
+    hint.textContent = "WASD to move · Mouse to look · Aim and click · Esc to pause";
+    canvas.style.cursor = enabled ? "none" : "";
+    if (!enabled) {
+      keys.clear();
+      velocity.set(0, 0);
+      pointer = undefined;
+      enter.textContent = used ? "Resume walk" : "Walk around";
+      highlight();
+    }
+    dirty = true;
+  }
+
+  function setHoldingFlute(held) {
+    holdingFlute = held;
+    if (held) {
+      setPlaying(false);
+      if (locked()) document.exitPointerLock();
+      soundtrack.open = false;
+      flutePanel.querySelector("[data-flute-status]").textContent = "";
+    }
+    flutePanel.hidden = !held;
+    root.classList.toggle("holding-flute", held);
+    flute.visible = !held;
+    heldFlute.visible = held;
+    fluteLight.intensity = held ? 8 : 0;
+    (held ? returnFlute : canvas).focus({ preventScroll: true });
+    dirty = true;
+  }
+
+  returnFlute.addEventListener("click", () => setHoldingFlute(false));
+
+  enter.addEventListener("click", () => {
+    if (flight || station || transferring) return;
+    used = true;
+    try {
+      canvas.requestPointerLock?.()?.catch(() => {
+        if (playing && !locked()) setPlaying(true);
+      });
+    } catch {
+      // Uncaptured mouse look still supports the same controls.
+    }
+    setPlaying(true);
+    canvas.focus({ preventScroll: true });
+  });
+  document.addEventListener("pointerlockchange", () => {
+    pointer = undefined;
+    setPlaying(locked());
+  });
+  document.addEventListener("pointerlockerror", () => {
+    if (playing) setPlaying(true);
+  });
+  document.addEventListener("portfolio-monitor-open", (event) => {
+    if (!root.classList.contains("room-3d")) return;
+    const display = interactables.find((mesh) => mesh.userData.station?.id === event.detail.id);
+    if (!display) return;
+    if (holdingFlute) setHoldingFlute(false);
+    event.preventDefault();
+    setPlaying(false);
+    if (locked()) document.exitPointerLock();
+    if (!originalPose) {
+      originalPose = { position: camera.position.clone(), rotation: camera.quaternion.clone() };
+    }
+    station = display;
+    const remote = camera.position.x > trophyRoom.threshold || camera.position.z > listeningRoom.threshold;
+    if (remote) transferRoom(() => {
+      if (station !== display) return;
+      const pose = screenPose(display);
+      camera.position.copy(pose.position);
+      camera.quaternion.copy(pose.rotation);
+      presentScreen();
+      dirty = true;
+    });
+    else flyTo(screenPose(display), 540, presentScreen);
+  });
+  document.addEventListener("portfolio-monitor-close", () => {
+    if (!originalPose) return;
+    station = undefined;
+    const remote = originalPose.position.x > trophyRoom.threshold || originalPose.position.z > listeningRoom.threshold;
+    const restoreFocus = () => {
+      originalPose = undefined;
+      enter.focus({ preventScroll: true });
+    };
+    if (remote && !transferring) transferRoom(() => {
+      camera.position.copy(originalPose.position);
+      camera.quaternion.copy(originalPose.rotation);
+      dirty = true;
+      restoreFocus();
+    });
+    else flyTo(originalPose, 470, restoreFocus);
+  });
+  document.addEventListener("mousemove", (event) => {
+    if (locked() && playing) aim(event.movementX, event.movementY);
+  });
+  window.addEventListener("keydown", (event) => {
+    if (holdingFlute) {
+      if (event.key === "Escape") setHoldingFlute(false);
+      if (!event.repeat && /^[1-8]$/.test(event.key) && !event.ctrlKey && !event.altKey && !event.metaKey) {
+        event.preventDefault();
+        playFluteNote(Number(event.key) - 1);
+      }
+      return;
+    }
+    if (!playing) return;
+    if (event.code === "Escape" && !locked()) {
+      setPlaying(false);
+      enter.focus();
+    } else if (movementKeys.has(event.code)) {
+      event.preventDefault();
+      keys.add(event.code);
+    }
+  });
+  window.addEventListener("keyup", (event) => keys.delete(event.code));
+  function releaseInput() {
+    keys.clear();
+    velocity.set(0, 0);
+    pointer = undefined;
+  }
+  window.addEventListener("blur", releaseInput);
+  document.addEventListener("visibilitychange", releaseInput);
+
+  canvas.addEventListener("pointerdown", (event) => {
+    if (!event.isPrimary || event.button !== 0 || flight || transferring || (station && station.userData.station.id !== "telemetry")) return;
+    activate(chooseAt(playing ? cursor.set(0, 0) : pointFor(event)));
+  });
+  canvas.addEventListener("pointermove", (event) => {
+    if (locked() || flight || transferring || (station && station.userData.station.id !== "telemetry")) return;
+    if (playing) {
+      if (pointer) aim(event.clientX - pointer.x, event.clientY - pointer.y);
+      pointer = { x: event.clientX, y: event.clientY };
+    } else {
+      highlight(chooseAt(pointFor(event)));
+    }
+  });
+  document.addEventListener("tank-state", (event) => {
+    if (!root.classList.contains("room-3d")) return;
+    updateTank(event.detail);
+    dirty = true;
+  });
+  canvas.addEventListener("pointerleave", () => {
+    pointer = undefined;
+    if (!playing) highlight();
+  });
+
+  function turnAtEdge(seconds) {
+    const rect = canvas.getBoundingClientRect();
+    const edge = 24;
+    const strength = (value, size) => Math.min(1, Math.max(0, (value - size + edge) / edge))
+      - Math.min(1, Math.max(0, (edge - value) / edge));
+    const horizontal = strength(pointer.x - rect.left, rect.width);
+    const vertical = strength(pointer.y - rect.top, rect.height);
+    if (horizontal || vertical) aim(horizontal * seconds * 480, vertical * seconds * 340);
+  }
+
+  function isWalkable(x, z) {
+    const position = { x, z };
+    const inTrophy = x > trophyRoom.threshold;
+    const inLounge = z > listeningRoom.threshold && !inTrophy;
+    const furniture = inTrophy ? trophyFurniture : inLounge ? loungeFurniture : obstacles;
+    const occupied = furniture.some((item) => Math.abs(x - item.x) < item.width / 2 + 0.32
+      && Math.abs(z - item.z) < item.depth / 2 + 0.32);
+    if (occupied) return false;
+    for (const { threshold, axis, across, center, geometry, room } of doorsByLocation) {
+      if (inTrophy && axis === "z") continue;
+      if (Math.abs(position[axis] - threshold) >= 0.43) continue;
+      const offset = position[across] - center;
+      if (Math.abs(offset) >= room.doorHalfWidth || !geometry.allowsPassage(offset)) return false;
+    }
+    if (inTrophy) return x < trophyRoom.end - 0.4 && Math.abs(z - trophyRoom.center) < trophyRoom.halfWidth - 0.36;
+    if (inLounge) return z < listeningRoom.end - 0.4 && Math.abs(x) < listeningRoom.halfWidth - 0.36;
+    return z > -bounds.z + 0.36 && x > -bounds.x + 0.36 && x < trophyRoom.threshold;
+  }
+
+  function updateRoomLabel() {
+    const inTrophy = camera.position.x > trophyRoom.threshold;
+    const inLounge = camera.position.z > listeningRoom.threshold && !inTrophy;
+    root.classList.toggle("in-trophy-room", inTrophy);
+    root.classList.toggle("in-listening-room", inLounge);
+    for (const button of shortcuts) {
+      const current = button.dataset.roomShortcut === (inTrophy ? "trophy" : inLounge ? "lounge" : "deck");
+      const label = current ? "Command deck" : button.dataset.roomShortcut === "trophy" ? "Trophy room" : "Music lounge";
+      if (button.textContent !== label) button.textContent = label;
+    }
+    for (const button of doorButtons) {
+      const { axis, across, threshold, center } = doorFor(button.dataset.doorToggle);
+      button.hidden = Math.abs(camera.position[axis] - threshold) > 3.45 || Math.abs(camera.position[across] - center) > 3.5;
+    }
+  }
+
+  function setDoorOpen(door, open) {
+    door.open = open;
+    const button = doorButtons.find((item) => item.dataset.doorToggle === door.id);
+    button.setAttribute("aria-pressed", String(open));
+    button.textContent = `${open ? "Close" : "Open"} ${door.id === "trophy" ? "trophy" : "lounge"} door`;
+    dirty = true;
+  }
+
+  function toggleDoor(door) {
+    const { axis, across, threshold, center, room, open } = door;
+    const inDoorway = Math.abs(camera.position[axis] - threshold) < 0.6
+      && Math.abs(camera.position[across] - center) < room.doorHalfWidth;
+    if (open && inDoorway) return;
+    setDoorOpen(door, !open);
+  }
+
+  for (const button of doorButtons) button.addEventListener("click", () => toggleDoor(doorFor(button.dataset.doorToggle)));
+  for (const button of shortcuts) {
+    button.addEventListener("click", () => {
+      if (flight || station || playing || holdingFlute || transferring) return;
+      soundtrack.open = false;
+      const door = doorFor(button.dataset.roomShortcut);
+      const returning = camera.position[door.axis] > door.threshold;
+      const destination = returning ? spawn : door.room.entry;
+      setDoorOpen(door, true);
+      transferRoom(() => {
+        yaw = returning ? spawn.yaw : door.id === "trophy" ? -Math.PI / 2 : Math.PI;
+        pitch = 0.03;
+        camera.position.set(destination.x, destination.y, destination.z);
+        updateRoomLabel();
+        highlight();
+        dirty = true;
+      });
+    });
+  }
+
+  function move(seconds) {
+    const forward = Number(keys.has("KeyW") || keys.has("ArrowUp")) - Number(keys.has("KeyS") || keys.has("ArrowDown"));
+    const side = Number(keys.has("KeyD") || keys.has("ArrowRight")) - Number(keys.has("KeyA") || keys.has("ArrowLeft"));
+    const speed = 3.35 / Math.max(1, Math.hypot(forward, side));
+    const targetX = (side * Math.cos(yaw) - forward * Math.sin(yaw)) * speed;
+    const targetZ = -(side * Math.sin(yaw) + forward * Math.cos(yaw)) * speed;
+    const blend = motion.matches ? 1 : 1 - Math.exp(-seconds * 16);
+    velocity.x += (targetX - velocity.x) * blend;
+    velocity.y += (targetZ - velocity.y) * blend;
+    if (!forward && !side && velocity.lengthSq() < 0.0025) {
+      velocity.set(0, 0);
+      return;
+    }
+    const x = camera.position.x + velocity.x * seconds;
+    const z = camera.position.z + velocity.y * seconds;
+    if (isWalkable(x, camera.position.z)) camera.position.x = x;
+    if (isWalkable(camera.position.x, z)) camera.position.z = z;
+    updateRoomLabel();
+    dirty = true;
+  }
+
+  const resize = () => {
+    if (!canvas.clientWidth || !canvas.clientHeight) return;
+    camera.aspect = canvas.clientWidth / canvas.clientHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+    architecturalRenderer.resize(canvas.clientWidth, canvas.clientHeight);
+    if (station) {
+      const pose = screenPose(station);
+      if (flight) flight.destination = pose;
+      else {
+        camera.position.copy(pose.position);
+        camera.quaternion.copy(pose.rotation);
+        presentScreen();
+      }
+    }
+    dirty = true;
+  };
+  canvas.hidden = false;
+  new ResizeObserver(resize).observe(canvas);
+  resize();
+  updateCamera();
+  ui.hidden = false;
+  root.classList.add("room-3d");
+  for (const button of shortcuts) button.hidden = false;
+  updateRoomLabel();
+  renderer.setAnimationLoop((time) => {
+    const elapsed = Math.min(0.05, (time - (previousTime || time)) / 1000);
+    previousTime = time;
+    if (flight) animateFlight(time);
+    for (const door of doorsByLocation) {
+      const target = Number(door.open);
+      if (door.progress === target) continue;
+      const step = motion.matches ? 1 : elapsed * 2.6;
+      door.progress += clamp(target - door.progress, -step, step);
+      door.geometry.setProgress(door.progress);
+      dirty = true;
+    }
+    const lidTarget = holdingFlute ? -1.17 : 0;
+    if (lid.rotation.x !== lidTarget) {
+      const step = motion.matches ? 1.17 : elapsed * 5;
+      lid.rotation.x += clamp(lidTarget - lid.rotation.x, -step, step);
+      dirty = true;
+    }
+    if (playing && (keys.size || velocity.lengthSq())) move(elapsed);
+    if (playing && !locked() && pointer) turnAtEdge(elapsed);
+    if (!dirty || (!root.classList.contains("deck-tour") && !flight && !station)) return;
+    if (playing) highlight(chooseAt(cursor.set(0, 0)));
+    updateCamera();
+    architecturalRenderer.render(playing || !!flight || transferring, elapsed);
+    dirty = false;
+  });
+
+  canvas.addEventListener("webglcontextlost", () => {
+    renderer.setAnimationLoop(null);
+    reflections?.dispose();
+    architecturalRenderer.dispose();
+    setPlaying(false);
+    if (holdingFlute) setHoldingFlute(false);
+    if (locked()) document.exitPointerLock();
+    root.classList.remove("room-3d");
+    root.classList.remove("room-camera-moving");
+    canvas.hidden = true;
+    ui.hidden = true;
+    for (const button of [...shortcuts, ...doorButtons]) button.hidden = true;
+    root.classList.remove("in-trophy-room", "in-listening-room");
+    document.dispatchEvent(new Event("portfolio-3d-unavailable"));
+  }, { once: true });
+  document.dispatchEvent(new Event("portfolio-3d-ready"));
+}
+
+function makeReflections(renderer, scene) {
+  const environment = new RoomEnvironment();
+  const generator = new PMREMGenerator(renderer);
+  try {
+    const map = generator.fromScene(environment, 0.033, 0.1, 75, { size: 256 });
+    scene.environment = map.texture;
+    scene.environmentIntensity = 0.29;
+    return map;
+  } catch {
+    return undefined;
+  } finally {
+    environment.dispose();
+    generator.dispose();
+  }
+}
+
+if (matchMedia("(hover: hover) and (pointer: fine)").matches && "WebGL2RenderingContext" in window) {
+  try {
+    startExperience();
+  } catch (error) {
+    console.info("The panoramic room is available while 3D is unavailable.", error.message);
+  }
+}
