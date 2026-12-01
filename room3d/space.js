@@ -12,7 +12,7 @@ import { drawWallArt, wallPanels } from "./wall-art.js";
 import { buildListeningRoom, listeningRoom } from "./listening-room.js";
 import { buildSharedDoor } from "./shared-door.js";
 import { buildTrophyRoom, trophyRoom } from "./trophy-room.js";
-import { buildCommandDeck } from "./command-deck.js";
+import { buildCommandDeck, deckFurniture } from "./command-deck.js";
 import { buildOperatorDesk, buildPlantModel, chairFootprints } from "./deck-furniture.js";
 import { makeMaterialLibrary, monitorGlass } from "./architectural-materials.js";
 import { installAreaLight, installShadowLight } from "./architectural-lighting.js";
@@ -24,7 +24,7 @@ export const spawn = { x: 1.85, y: 1.72, z: 6.50, yaw: -0.43 };
 const workbench = { x: 5.62, z: -2.75, width: 1.65, depth: 11.22 };
 export const deskPanel = { width: 3.47, height: 1.02 };
 const modelStand = { x: -5.48, z: -7.12, width: 1.35, depth: 1.35 };
-export const obstacles = [workbench, modelStand, ...chairFootprints];
+export const obstacles = [workbench, modelStand, ...chairFootprints, ...deckFurniture];
 
 const stations = [
   { id: "research", title: "CO₂ Sampling", subtitle: "RESEARCH PROPOSAL", kind: "process", z: -7.48 },

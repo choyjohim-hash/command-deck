@@ -105,6 +105,55 @@ export function buildListeningRoom({ scene, box, lamp, texture, photograph, pbr,
     box(1.34, 0.042, 0.1, 0, 1.28, 0.12, warmGlow, frame);
   }
 
+  function galleryPrint(frame, map, aspect, height) {
+    const width = height * aspect;
+    box(width + 0.13, height + 0.13, 0.072, 0, 0, 0.035, wood, frame, 0.017);
+    box(width + 0.042, height + 0.042, 0.02, 0, 0, 0.076, charcoal, frame, 0.006);
+    const print = new Mesh(new PlaneGeometry(width, height), new MeshBasicMaterial({ map, toneMapped: false }));
+    print.position.z = 0.089;
+    frame.add(print);
+  }
+
+  for (const { x, file, aspect, title } of [
+    { x: 4.09, file: "iu-love-poem.webp", aspect: 800 / 1066, title: "LOVE POEM · SEOUL" },
+    { x: -4.09, file: "bruno-houston.webp", aspect: 1678 / 1991, title: "BRUNO MARS · HOUSTON" }
+  ]) {
+    const poster = faceRoom(x, 2.73, 18.13);
+    galleryPrint(poster, photograph(file), aspect, 1.58);
+    label(poster, title, 1.52, 0.15, 0, -0.93, 0.085, "#f7d6ab");
+  }
+
+  for (const { side, title, artist, background, ink } of [
+    { side: 1, title: ["THROUGH", "THE NIGHT"], artist: "IU", background: "#242239", ink: "#d1cbe2" },
+    { side: -1, title: ["LOCKED OUT", "OF HEAVEN"], artist: "BRUNO MARS", background: "#422025", ink: "#ead1a2" }
+  ]) {
+    const frame = new Group();
+    frame.position.set(side * 5.71, 2.52, 13.94);
+    frame.rotation.y = -side * Math.PI / 2;
+    scene.add(frame);
+    const print = texture(660, 880, (c, w, h) => {
+      c.fillStyle = background;
+      c.fillRect(0, 0, w, h);
+      c.strokeStyle = ink;
+      c.fillStyle = ink;
+      c.globalAlpha = 0.55;
+      c.lineWidth = 1.5;
+      c.strokeRect(30, 30, w - 60, h - 60);
+      for (let ring = 0; ring < 12; ring += 1) {
+        c.beginPath();
+        c.ellipse(w / 2, 333, 230 - ring * 15, 199 - ring * 13, side * 0.25, 0, 2 * Math.PI);
+        c.stroke();
+      }
+      c.globalAlpha = 1;
+      c.textAlign = "center";
+      c.font = "72px Georgia, serif";
+      title.forEach((line, i) => c.fillText(line, w / 2, 641 + 78 * i, w - 100));
+      c.font = "24px monospace";
+      c.fillText(artist, w / 2, 793);
+    });
+    galleryPrint(frame, print, 0.75, 1.58);
+  }
+
   installFurniture({
     scene, file: "lounge-sofa", redraw, tint: 0x8d6e8b,
     placements: [{ x: sofa.x, z: sofa.z, yaw: Math.PI / 2, width: 3.49, depth: 1.27 }]

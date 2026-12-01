@@ -1,5 +1,12 @@
 import { CylinderGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry } from "three";
 
+const briefing = { x: -0.54, z: -1.66, width: 1.42, depth: 3.58 };
+const briefingSeats = [-2.92, -0.62].map((z) => ({ x: -1.89, z, width: 0.59, depth: 0.59 }));
+const wallCabinet = { x: -0.60, z: -8.34, width: 4.22, depth: 0.76 };
+const equipmentRack = { x: 2.28, z: -8.32, width: 1.23, depth: 0.87 };
+const serviceBench = { x: -6.65, z: 2.6, width: 0.84, depth: 3.55 };
+export const deckFurniture = [briefing, ...briefingSeats, wallCabinet, equipmentRack, serviceBench];
+
 export function buildCommandDeck({ scene, box, texture, lamp, steel, black, pbr }) {
   const graphite = pbr("concrete", { color: 0x6a6860, roughness: 0.95, relief: 0.46, repeats: [0.65, 2.4] });
   const bronze = new MeshStandardMaterial({ color: 0x705437, metalness: 0.49, roughness: 0.59 });
@@ -46,4 +53,137 @@ export function buildCommandDeck({ scene, box, texture, lamp, steel, black, pbr 
   const fascia = new Mesh(new PlaneGeometry(3.44, 0.54), new MeshBasicMaterial({ map: title, toneMapped: false }));
   fascia.position.set(0, 3.36, -8.856);
   scene.add(fascia);
+
+  furnishCommandDeck({ scene, box, texture, steel, black, timber, trim });
+}
+
+function furnishCommandDeck({ scene, box, texture, steel, black, timber, trim }) {
+  const powderCoat = new MeshStandardMaterial({ color: 0x43494a, roughness: 0.53, metalness: 0.46 });
+  const seat = new MeshStandardMaterial({ color: 0x383630, roughness: 0.83 });
+  const rubber = new MeshStandardMaterial({ color: 0x1e221f, roughness: 0.92 });
+  const status = new MeshBasicMaterial({ color: 0x82ad98 });
+  const solid = (width, height, depth, x, y, z, material, radius = 0.016) => {
+    const mesh = box(width, height, depth, x, y, z, material, scene, radius);
+    mesh.castShadow = mesh.receiveShadow = true;
+    return mesh;
+  };
+  const graphic = (width, height, x, y, z, map) => {
+    const face = new Mesh(new PlaneGeometry(width, height), new MeshBasicMaterial({ map, toneMapped: false }));
+    face.position.set(x, y, z);
+    scene.add(face);
+    return face;
+  };
+
+  const { x: wallX, z: wallZ, width: wallWidth } = wallCabinet;
+  solid(wallWidth, 1.31, 0.11, wallX, 2.24, -8.82, powderCoat, 0.037);
+  solid(wallWidth - 0.11, 1.20, 0.048, wallX, 2.24, -8.748, black);
+  graphic(wallWidth - 0.21, 1.05, wallX, 2.24, -8.721, texture(1320, 344, drawOverview));
+  solid(wallWidth, 0.64, 0.71, wallX, 0.43, wallZ, black);
+  solid(wallWidth + 0.04, 0.075, 0.76, wallX, 0.78, wallZ, timber);
+  solid(wallWidth - 0.16, 0.099, 0.62, wallX, 0.061, wallZ, rubber);
+  for (const offset of [-1.56, -0.52, 0.52, 1.56]) {
+    box(1.006, 0.52, 0.039, wallX + offset, 0.43, wallZ + 0.37, powderCoat, scene, 0.012);
+    box(0.21, 0.018, 0.035, wallX + offset, 0.62, wallZ + 0.398, steel, scene, 0.007);
+  }
+
+  const { x: rackX, z: rackZ } = equipmentRack;
+  solid(1.18, 2.68, 0.82, rackX, 1.39, rackZ, black, 0.025);
+  box(1.10, 0.13, 0.85, rackX, 0.09, rackZ, powderCoat, scene, 0.011);
+  box(1.05, 2.43, 0.045, rackX, 1.40, rackZ + 0.43, powderCoat, scene, 0.015);
+  const rackFace = texture(640, 1340, (c, w, h) => {
+    c.fillStyle = "#181d1d";
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = "#c6c7bd";
+    c.font = "36px monospace";
+    c.fillText("CONTROL NETWORK", 52, 69);
+    for (let row = 0; row < 12; row += 1) {
+      const y = 118 + row * 94;
+      c.fillStyle = row < 7 ? "#313939" : "#272e2e";
+      c.fillRect(19, y, w - 38, 84);
+      c.fillStyle = "#101617";
+      for (let slot = 0; slot < 14; slot += 1) c.fillRect(54 + slot * 34, y + 28, 24, 29);
+      if (row < 7) {
+        c.fillStyle = "#94bc9f";
+        c.fillRect(548, y + 33, 9, 7);
+        c.fillRect(567, y + 33, 9, 7);
+      }
+    }
+  });
+  graphic(0.95, 2.31, rackX, 1.41, rackZ + 0.454, rackFace);
+  box(0.037, 0.31, 0.07, rackX + 0.545, 1.43, rackZ + 0.46, steel, scene, 0.012);
+
+  const { x, z, width, depth } = briefing;
+  solid(width, 0.079, depth, x, 0.92, z, timber, 0.035);
+  box(width - 0.13, 0.065, depth - 0.15, x, 0.851, z, powderCoat, scene, 0.011);
+  for (const offset of [-1.26, 1.26]) {
+    solid(0.089, 0.75, 0.26, x, 0.45, z + offset, powderCoat);
+    solid(1.04, 0.059, 0.23, x, 0.065, z + offset, powderCoat);
+    box(0.89, 0.025, 0.171, x, 0.018, z + offset, rubber, scene, 0.009);
+  }
+  const plan = texture(896, 590, (c, w, h) => {
+    c.fillStyle = "#b9c6c2";
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = "#20383a";
+    c.font = "43px monospace";
+    c.fillText("SHIFT HANDOVER", 42, 82);
+    c.lineWidth = 3;
+    c.strokeStyle = "#627f7c";
+    for (let y = 124; y < 560; y += 62) {
+      c.beginPath(); c.moveTo(44, y); c.lineTo(w - 44, y); c.stroke();
+    }
+    c.fillRect(46, 162, 155, 8);
+    c.fillRect(46, 224, 234, 8);
+    c.fillRect(46, 286, 185, 8);
+  });
+  const sheet = graphic(0.73, 0.48, x + 0.10, 0.962, z + 0.48, plan);
+  sheet.rotation.set(-Math.PI / 2, 0, 0.12);
+  box(0.44, 0.033, 0.29, x - 0.24, 0.978, z - 0.42, powderCoat, scene, 0.018);
+  box(0.30, 0.008, 0.013, x - 0.24, 0.998, z - 0.37, trim, scene, 0.003);
+  for (const { x: seatX, z: seatZ } of briefingSeats) {
+    solid(0.47, 0.14, 0.48, seatX, 0.57, seatZ, seat, 0.061);
+    solid(0.12, 0.26, 0.47, seatX - 0.19, 0.74, seatZ, seat, 0.051);
+    box(0.068, 0.33, 0.067, seatX - 0.20, 0.62, seatZ, powderCoat, scene, 0.012);
+    solid(0.067, 0.47, 0.068, seatX, 0.28, seatZ, steel, 0.014);
+    solid(0.51, 0.055, 0.51, seatX, 0.032, seatZ, powderCoat, 0.026);
+  }
+
+  const { x: benchX, z: benchZ, depth: benchDepth } = serviceBench;
+  solid(0.82, 0.064, benchDepth, benchX, 0.97, benchZ, timber);
+  solid(0.72, 0.70, benchDepth - 0.12, benchX, 0.47, benchZ, powderCoat);
+  solid(0.53, 0.096, benchDepth - 0.24, benchX, 0.06, benchZ, rubber);
+  for (const offset of [-1.14, 0, 1.14]) {
+    box(0.033, 0.51, 1.07, benchX + 0.38, 0.51, benchZ + offset, black, scene, 0.012);
+    box(0.048, 0.018, 0.29, benchX + 0.41, 0.72, benchZ + offset, steel, scene, 0.009);
+  }
+  for (const offset of [-1.14, 0.73]) {
+    box(0.46, 0.295, 0.59, benchX + 0.02, 1.16, benchZ + offset, black, scene, 0.037);
+    box(0.018, 0.18, 0.42, benchX + 0.26, 1.17, benchZ + offset, powderCoat, scene, 0.013);
+    box(0.019, 0.028, 0.045, benchX + 0.275, 1.22, benchZ + offset - 0.15, status, scene, 0.005);
+  }
+}
+
+function drawOverview(c, w, h) {
+  c.fillStyle = "#10201e";
+  c.fillRect(0, 0, w, h);
+  c.fillStyle = "#d3dacb";
+  c.font = "31px monospace";
+  c.fillText("PROCESS OVERVIEW", 49, 59);
+  c.fillStyle = "#8dafa5";
+  c.font = "19px monospace";
+  c.fillText("REFERENCE SCHEMATIC", 49, 91);
+  c.strokeStyle = "#394d48";
+  c.strokeRect(24, 22, w - 48, h - 44);
+  c.strokeStyle = "#83a69b";
+  c.lineWidth = 3;
+  const vessels = [[180, "FEED"], [550, "BUFFER"], [920, "RETURN"]];
+  for (const [i, [x, label]] of vessels.entries()) {
+    c.beginPath(); c.roundRect(x, 147, 124, 101, 13); c.stroke();
+    c.fillStyle = "#acc5ba";
+    c.font = "23px monospace";
+    c.fillText(label, x, 282);
+    if (i === vessels.length - 1) continue;
+    c.beginPath(); c.moveTo(x + 124, 197); c.lineTo(x + 370, 197); c.stroke();
+    c.beginPath(); c.arc(x + 244, 197, 19, 0, Math.PI * 2); c.stroke();
+    c.beginPath(); c.moveTo(x + 317, 187); c.lineTo(x + 332, 197); c.lineTo(x + 317, 207); c.stroke();
+  }
 }
