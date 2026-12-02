@@ -431,14 +431,14 @@ html:not(.deck-tour) :is(.room-controls, .walk-controls) { visibility: hidden; }
 .room-camera-moving .tour-chrome,
 .holding-flute .tour-chrome,
 .room:has(.is-zoomed) .tour-chrome { visibility: hidden; }
-@media (max-width: 55rem) {
+@media (max-width: 64rem) {
   .room-3d .walk-controls { bottom: 5.2rem; left: .9rem; }
 }
 @media (max-width: 35rem) {
   .room-3d .room-menus { width: 100%; justify-content: flex-start; }
   .room-3d .walk-controls { bottom: 7.1rem; }
   .room-destinations { flex-basis: 100%; border-right: 0; border-bottom: 1px solid #7a9baa54; padding: 0 0 .24rem; }
-  .room-destinations button { flex: 1; }
+  .room-destinations button { flex: 1; padding-inline: .28rem; }
   .tour-mark { display: none; }
 }
 .room-transfer::after {
