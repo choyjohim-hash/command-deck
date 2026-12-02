@@ -14,10 +14,13 @@ function headPose(asset) {
   asset.traverse((mesh) => {
     if (!mesh.isMesh || /shoes|elegantsuit/.test(mesh.name)) return;
     const { position, normal } = mesh.geometry.attributes;
-    const hair = mesh.name.includes("ponytail");
+    const hair = mesh.name.includes("long_hair");
     const vertices = [];
     for (let i = 0; i < position.count; i++) {
-      const weight = hair ? 1 : MathUtils.smoothstep(position.getY(i), 1.23, 1.34);
+      const height = position.getY(i);
+      const weight = hair
+        ? MathUtils.lerp(.2, 1, MathUtils.smoothstep(height, 1.02, 1.36))
+        : MathUtils.smoothstep(height, 1.23, 1.34);
       if (!weight) continue;
       vertices.push({
         i, weight,
@@ -58,7 +61,7 @@ export function installReceptionist(scene, redraw) {
 
   document.addEventListener("portfolio-first-frame", () => {
     requestAnimationFrame(() => {
-      new GLTFLoader().load("models/receptionist-greeting.glb", ({ scene: asset }) => {
+      new GLTFLoader().load("models/receptionist-photo.glb", ({ scene: asset }) => {
         const bounds = new Box3().setFromObject(asset);
         const center = bounds.getCenter(new Vector3());
         const figure = new Group();
