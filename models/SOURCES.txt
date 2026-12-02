@@ -9,6 +9,7 @@ https://www.innerscene.com/tools/library/3d-parts/link-armless-modular-sofa-c082
 Mei, hotel receptionist
 https://www.innerscene.com/tools/library/3d-parts/mei-3d-person-receptionist-d36b82b9
 Adapted by resizing and compressing textures and applying a young-adult MakeHuman CC0 skin.
+The animated version uses built-in ImageGen to add subtle IU-inspired makeup and lifelike skin detail to the face albedo while preserving its UV layout.
 https://download.tuxfamily.org/makehuman/assets/1.1/base/skins/textures/young_lightskinned_female_diffuse.png
 https://www.makehumancommunity.org/about/license.html
 

@@ -204,6 +204,8 @@ h2 { font-size: clamp(2.65rem, 5.3vw, 4.65rem); margin: .48rem 0 1rem; line-heig
 .room-reticle { pointer-events: none; position: absolute; z-index: 1; left: 50%; top: 50%; width: .5rem; height: .5rem; border: 1px solid #f0fcff; border-radius: 50%; transform: translate(-50%,-50%); box-shadow: 0 0 .5rem #000; }
 .room-reticle.has-target { border-color: var(--cyan); box-shadow: 0 0 .75rem #8afdff; }
 .room-target { pointer-events: none; position: absolute; z-index: 1; left: 50%; top: calc(50% + 1rem); transform: translateX(-50%); color: #ebfcff; white-space: nowrap; }
+.reception-greeting { pointer-events: none; position: absolute; z-index: 2; bottom: 5.1rem; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 2rem); margin: 0; border: 1px solid #a3916d; border-radius: .4rem; background: #181812ed; padding: .6rem .95rem; color: #fff1d9; text-align: center; box-shadow: 0 .2rem .75rem #0005; }
+.reception-greeting:empty { opacity: 0; }
 .flute-player { position: absolute; z-index: 5; left: 50%; top: 1.5rem; transform: translateX(-50%); width: min(30rem, calc(100% - 2rem)); padding: .8rem; color: #f7eefa; background: #20162df5; border: 1px solid #bb93d6; border-radius: .4rem; box-shadow: 0 .5rem 2rem #0009; }
 .flute-player[hidden], .holding-flute .walk-controls { display: none; }
 .flute-heading { display: flex; gap: .5rem; align-items: center; justify-content: space-between; }
