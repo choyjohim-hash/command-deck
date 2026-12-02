@@ -1,4 +1,4 @@
-import { CatmullRomCurve3, DoubleSide, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, TubeGeometry, Vector3 } from "three";
+import { CatmullRomCurve3, DoubleSide, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, TubeGeometry, Vector3, Vector4 } from "three";
 
 export const poolTerrace = {
   threshold: -7.75, center: 5.7, end: -20.25, minZ: 0.6, maxZ: 9.0, doorHalfWidth: 2.25,
@@ -30,6 +30,51 @@ export function buildPoolTerrace({ scene, box, lamp, pbr, texture, interactables
   const right = x + width / 2;
   const near = z - depth / 2;
   const far = z + depth / 2;
+  const clock = { value: 0 };
+  const waves = Array.from({ length: 8 }, () => new Vector4());
+  let nextWave = 0;
+  let lastStroke;
+  let wasUnderwater = false;
+
+  for (const bx of [x - 2.3, x, x + 2.3]) {
+    const lens = new MeshBasicMaterial({ color: 0xaeeaff });
+    box(0.18, 0.075, 0.035, bx, -0.47, far - 0.085, lens, scene, 0.014);
+    lamp(0x63cfff, 1.6, bx, -0.46, far - 0.24, 3.45);
+  }
+  tile.onBeforeCompile = (shader) => {
+    shader.uniforms.poolClock = clock;
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 tileWorld;")
+      .replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\ntileWorld = (modelMatrix * vec4(transformed, 1.)).xyz;");
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `
+      #include <common>
+      varying vec3 tileWorld;
+      uniform float poolClock;
+    `).replace("#include <emissivemap_fragment>", `
+      #include <emissivemap_fragment>
+      vec2 p = tileWorld.xz * 6.5 + tileWorld.y * vec2(2.5, -3.);
+      float t = poolClock * .75;
+      float a = sin(p.x + sin(p.y * 1.43 + t) * 1.26 - t);
+      float b = sin(p.y - cos(p.x * 1.21 - t) * 1.12 + t);
+      float caustic = pow(1. - smoothstep(.01, .50, abs(a + b)), 4.);
+      float lampFalloff = exp(-.48 * abs(${far.toFixed(3)} - tileWorld.z));
+      totalEmissiveRadiance += vec3(.041, .24, .30) * caustic * lampFalloff;
+    `).replace("#include <color_fragment>", `
+      #include <color_fragment>
+      vec3 tileAxes = abs(normalize(cross(dFdx(tileWorld), dFdy(tileWorld))));
+      vec2 tileUV = tileAxes.y > .5 ? tileWorld.xz
+        : vec2(tileAxes.x > .5 ? tileWorld.z : tileWorld.x, tileWorld.y);
+      vec2 grid = abs(fract(tileUV * 5. + .5) - .5);
+      vec2 aa = max(fwidth(tileUV * 5.), vec2(.001));
+      vec2 seams = smoothstep(vec2(.48) - aa, vec2(.48) + aa, grid);
+      diffuseColor.rgb *= 1. - .25 * max(seams.x, seams.y);
+    `).replace("#include <opaque_fragment>", `
+      if (cameraPosition.y < ${basin.waterY.toFixed(3)}) {
+        float visibility = exp(-.29 * distance(tileWorld, cameraPosition));
+        outgoingLight = mix(vec3(.013, .086, .108), outgoingLight, visibility);
+      }
+      #include <opaque_fragment>
+    `);
+  };
   const slab = (xmin, xmax, zmin, zmax) => {
     box(xmax - xmin, 0.24, zmax - zmin, (xmin + xmax) / 2, -0.12, (zmin + zmax) / 2, stone).receiveShadow = true;
   };
@@ -46,7 +91,7 @@ export function buildPoolTerrace({ scene, box, lamp, pbr, texture, interactables
   }
   const water = new ShaderMaterial({
     transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true,
-    uniforms: { seconds: { value: 0 } },
+    uniforms: { seconds: clock, waves: { value: waves } },
     vertexShader: `
       varying vec2 poolUV;
       varying vec3 world;
@@ -58,6 +103,7 @@ export function buildPoolTerrace({ scene, box, lamp, pbr, texture, interactables
     `,
     fragmentShader: `
       uniform float seconds;
+      uniform vec4 waves[8];
       varying vec2 poolUV;
       varying vec3 world;
       void main() {
@@ -65,13 +111,28 @@ export function buildPoolTerrace({ scene, box, lamp, pbr, texture, interactables
         float a = sin(dot(p, vec2(2.5, 1.9)) + seconds * .91);
         float b = sin(dot(p, vec2(-1.4, 3.1)) - seconds * 1.18);
         float c = cos(dot(p, vec2(2.9, -.8)) + seconds * .72 + b * .6);
-        vec3 n = normalize(vec3(.045 * (a - b), 1., .051 * (c + b)));
+        vec2 wakeSlope = vec2(0.);
+        float wakeGlint = 0.;
+        for (int i = 0; i < 8; i++) {
+          vec4 wave = waves[i];
+          float age = max(seconds - wave.z, 0.);
+          vec2 offset = world.xz - wave.xy;
+          float distanceToStroke = length(offset);
+          float phase = distanceToStroke - age * 1.25;
+          float envelope = exp(-7. * phase * phase - age * 1.13) * wave.w;
+          float rings = sin(phase * 23.);
+          wakeSlope += offset / max(distanceToStroke, .06) * rings * envelope * .135;
+          wakeGlint += max(rings, 0.) * envelope;
+        }
+        vec3 n = normalize(vec3(.045 * (a - b) + wakeSlope.x, 1., .051 * (c + b) + wakeSlope.y));
+        if (!gl_FrontFacing) n = -n;
         vec3 eye = normalize(cameraPosition - world);
         float grazing = pow(1. - max(dot(n, eye), 0.), 4.);
         float ripples = pow(clamp((a + b + c + 2.) * .23, 0., 1.), 4.);
         float lamp = exp(-9. * abs(poolUV.y - .61)) * (.47 + .53 * c * c);
         vec3 color = mix(vec3(.035, .26, .32), vec3(.028, .10, .19), grazing);
         color += ripples * vec3(.07, .18, .17) + lamp * vec3(.105, .075, .039);
+        color += min(wakeGlint, 1.) * vec3(.08, .18, .21);
         gl_FragColor = gl_FrontFacing ? vec4(color, .81 + grazing * .16)
           : vec4(mix(vec3(.04, .30, .36), color * .74, grazing), .34 + .44 * grazing);
         #include <tonemapping_fragment>
@@ -128,7 +189,29 @@ export function buildPoolTerrace({ scene, box, lamp, pbr, texture, interactables
   skyline.rotation.y = Math.PI / 2;
   scene.add(skyline);
 
-  return (seconds) => { water.uniforms.seconds.value = seconds; };
+  return (seconds, swimmer, reducedMotion) => {
+    if (reducedMotion) {
+      for (const wave of waves) wave.w = 0;
+    } else {
+      clock.value = seconds;
+    }
+    if (!swimmer) {
+      lastStroke = undefined;
+      wasUnderwater = false;
+      return 0;
+    }
+    const underwater = swimmer.y < basin.waterY;
+    const moved = lastStroke && Math.hypot(swimmer.x - lastStroke.x, swimmer.z - lastStroke.z) >= 0.55;
+    const strength = !lastStroke || wasUnderwater !== underwater ? 1 : moved ? (underwater ? 0.17 : 0.58) : 0;
+    wasUnderwater = underwater;
+    if (!strength) return 0;
+    lastStroke = { x: swimmer.x, z: swimmer.z };
+    if (!reducedMotion) {
+      waves[nextWave].set(swimmer.x, swimmer.z, seconds, strength);
+      nextWave = (nextWave + 1) % waves.length;
+    }
+    return strength;
+  };
 }
 
 function drawSkyline(c, w, h) {
