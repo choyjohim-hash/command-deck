@@ -1,4 +1,4 @@
-import { CatmullRomCurve3, DoubleSide, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, TubeGeometry, Vector3, Vector4 } from "three";
+import { BackSide, CatmullRomCurve3, CylinderGeometry, DoubleSide, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, TubeGeometry, Vector3, Vector4 } from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
 import { makePoolParticles } from "./pool-particles.js";
 
@@ -19,7 +19,7 @@ export const poolLadder = {
 const loungers = [-16.44, -13.45].map((x) => ({ x, z: 7.66, width: 2.02, depth: 0.78 }));
 export const terraceObstacles = [basin, ...loungers];
 
-export function buildPoolTerrace({ scene, box, lamp, pbr, texture, interactables }) {
+export function buildPoolTerrace({ scene, box, lamp, pbr, photograph, interactables }) {
   const stone = pbr("concrete", { color: 0x9f9a89, roughnessRange: [0.71, 0.96], relief: 0.43, repeats: [3, 2] });
   const coping = pbr("concrete", { color: 0xd7cbb6, roughnessRange: [0.49, 0.76], relief: 0.26, repeats: [2, 2] });
   const tile = new MeshStandardMaterial({ color: 0x286671, roughness: 0.35, emissive: 0x17637a, emissiveIntensity: 0.22 });
@@ -59,7 +59,7 @@ export function buildPoolTerrace({ scene, box, lamp, pbr, texture, interactables
       float b = sin(p.y - cos(p.x * 1.21 - t) * 1.12 + t);
       float caustic = pow(1. - smoothstep(.01, .50, abs(a + b)), 4.);
       float lampFalloff = exp(-.48 * abs(${far.toFixed(3)} - tileWorld.z));
-      totalEmissiveRadiance += vec3(.041, .24, .30) * caustic * lampFalloff;
+      totalEmissiveRadiance += vec3(.052, .164, .192) * caustic * lampFalloff;
     `).replace("#include <color_fragment>", `
       #include <color_fragment>
       vec3 tileAxes = abs(normalize(cross(dFdx(tileWorld), dFdy(tileWorld))));
@@ -231,11 +231,22 @@ export function buildPoolTerrace({ scene, box, lamp, pbr, texture, interactables
   }
   lamp(0x92cde8, 24, -12, 2.8, 4.6, 7.5);
 
-  const skyline = new Mesh(new PlaneGeometry(79, 40), new MeshBasicMaterial({
-    map: texture(1600, 810, drawSkyline), toneMapped: false, fog: false
-  }));
-  skyline.position.set(-44, 5, 4.4);
-  skyline.rotation.y = Math.PI / 2;
+  const skylineMaterial = new MeshBasicMaterial({
+    map: photograph("terrace-skyline.webp"), side: BackSide, color: 0xa9b4c2, toneMapped: false, fog: false
+  });
+  skylineMaterial.onBeforeCompile = (shader) => {
+    shader.uniforms.night = { value: scene.background };
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 night;")
+      .replace("#include <map_fragment>", `
+        vec2 photoUV = vec2(vMapUv.x, pow(vMapUv.y, .65));
+        diffuseColor *= texture2D(map, photoUV);
+        float fade = smoothstep(.0, .085, vMapUv.y) * (1. - smoothstep(.95, 1., vMapUv.y));
+        fade *= smoothstep(0., .045, vMapUv.x) * (1. - smoothstep(.955, 1., vMapUv.x));
+        diffuseColor.rgb = mix(night, diffuseColor.rgb, fade);
+      `);
+  };
+  const skyline = new Mesh(new CylinderGeometry(46, 46, 55, 72, 1, true, -Math.PI, Math.PI), skylineMaterial);
+  skyline.position.set(x, 20.3, z);
   scene.add(skyline);
 
   return (seconds, swimmer, reducedMotion, yaw) => {
@@ -264,43 +275,4 @@ export function buildPoolTerrace({ scene, box, lamp, pbr, texture, interactables
     }
     return strength;
   };
-}
-
-function drawSkyline(c, w, h) {
-  const sky = c.createLinearGradient(0, 0, 0, h);
-  sky.addColorStop(0, "#060b17");
-  sky.addColorStop(0.45, "#121f33");
-  sky.addColorStop(0.66, "#384455");
-  sky.addColorStop(1, "#101b29");
-  c.fillStyle = sky;
-  c.fillRect(0, 0, w, h);
-  const haze = c.createRadialGradient(820, 515, 30, 820, 515, 420);
-  haze.addColorStop(0, "rgba(186,142,107,.26)");
-  haze.addColorStop(1, "rgba(186,142,107,0)");
-  c.fillStyle = haze;
-  c.fillRect(0, 0, w, h);
-  for (let i = 0; i < 140; i += 1) {
-    const x = (i * 177.19) % w;
-    const y = ((i * i + 13) * 23.21) % 345;
-    c.fillStyle = i % 12 === 0 ? "#8f9bac" : "#546171";
-    c.fillRect(x, y, i % 12 === 0 ? 1.45 : 0.8, 0.8);
-  }
-  for (const [base, step, color] of [[537, 33, "#243340"], [581, 47, "#13212b"]]) {
-    for (let i = 0; i * step < w; i += 1) {
-      const height = 10 + ((i * 73 + i * i * 3) % 91);
-      const x = i * step;
-      c.fillStyle = color;
-      c.fillRect(x, base - height, step - 3, h - base + height);
-      c.fillRect(x + 4, base - height - 4, step * 0.52, 5);
-      for (let y = base - height + 10; y < base - 4; y += 10) {
-        for (let col = 6; col < step - 6; col += 8) {
-          if ((i + y + col * col) % 11 > 3) continue;
-          c.fillStyle = (i + y) % 3 ? "#957e62" : "#788b96";
-          c.globalAlpha = 0.61;
-          c.fillRect(x + col, y, 2.5, 1.8);
-          c.globalAlpha = 1;
-        }
-      }
-    }
-  }
 }

@@ -20,7 +20,7 @@ export const loungeFurniture = [sofa, casework, consoleDesk];
 export function buildListeningRoom({ scene, box, lamp, texture, photograph, pbr, interactables, drawers, redraw }) {
   const surface = (color, roughness = 0.82) => new MeshStandardMaterial({ color, roughness });
   const lacquer = surface(0x191323);
-  const plum = pbr("concrete", { color: 0x533c49, roughness: 1, relief: 0.4, repeats: [2.4, 1.6] });
+  const plum = pbr("plaster", { color: 0x62525b, relief: 0.32, repeats: [6.4, 3.2], roughnessRange: [0.74, 0.91] });
   const charcoal = surface(0x21192b);
   const textile = (color, repeats) => pbr("wool", {
     color, repeats, relief: 0.53, roughnessRange: [0.71, 0.98], sheen: 0.31, sheenRoughness: 0.83
@@ -69,8 +69,8 @@ export function buildListeningRoom({ scene, box, lamp, texture, photograph, pbr,
   box(6.15, 0.032, 4.08, -0.9, 0.025, 13.83, rug, scene, 0.014).receiveShadow = true;
   for (const z of [11.84, 15.82]) box(6.12, 0.012, 0.03, -0.9, 0.047, z, linen);
 
-  installAreaLight(scene, [0, 3.58, 15.1], [0, 2.2, 18.2], [5.0, 1.05], 0xffdabc, 2.4);
-  lamp(0xd5bddd, 18, -3.7, 3.68, 14.46, 7.5);
+  installAreaLight(scene, [0, 3.58, 15.1], [0, 2.2, 18.2], [5.0, 1.05], 0xffe9d8, 3.1);
+  lamp(0xece0ee, 18, -3.7, 3.68, 14.46, 7.5);
   installShadowLight(scene, {
     color: 0xffe5d0, intensity: 95, origin: [-1.93, 4.44, 13.8], aim: [-1.7, 0, 15.0],
     angle: Math.PI / 3.1, distance: 10, mapSize: 1536

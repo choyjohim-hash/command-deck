@@ -4,6 +4,7 @@ import { Reflector } from "three/addons/objects/Reflector.js";
 import { listeningRoom } from "./listening-room.js";
 import { plantWindow } from "./space.js";
 import { trophyRoom } from "./trophy-room.js";
+import { reception } from "./reception.js";
 
 const reflectionShader = {
   uniforms: {
@@ -36,7 +37,7 @@ const reflectionShader = {
       float fresnel = 0.04 + 0.96 * pow(1.0 - facing, 5.0);
       float lounge = step(${listeningRoom.threshold.toFixed(2)}, surfacePosition.z);
       float gallery = step(${trophyRoom.threshold.toFixed(2)}, surfacePosition.x);
-      float grain = sin(surfacePosition.x * 34.2) * sin(surfacePosition.z * 39.7);
+      float lobby = step(surfacePosition.z, ${reception.threshold.toFixed(2)});
       float spread = windowPane ? 0.0017 : mix(0.008, 0.015, max(lounge, gallery));
       vec2 tap = vec2(spread * pixelAspect, spread);
       vec3 reflected = texture2D(tDiffuse, uv).rgb * 0.36;
@@ -45,7 +46,7 @@ const reflectionShader = {
       reflected += texture2D(tDiffuse, uv + tap * vec2(-0.43, 0.71)).rgb * 0.16;
       reflected += texture2D(tDiffuse, uv + tap * vec2(0.87, -0.59)).rgb * 0.16;
       float strength = windowPane ? min(fresnel * 1.3, 0.42)
-        : mix(0.64, 0.35, max(lounge, gallery)) * (0.015 + 0.23 * fresnel) * (1.0 + 0.12 * grain);
+        : mix(mix(0.69, 0.40, max(lounge, gallery)), 0.55, lobby) * (0.009 + 0.24 * fresnel);
       gl_FragColor = vec4(reflected, strength);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -54,11 +55,13 @@ const reflectionShader = {
 };
 
 export function makePlanarReflections(scene, camera) {
-  // All three receivers are coplanar, so one capture serves the floors, with rugs occluding it.
+  // The interior floors share a reflection plane, with rugs occluding it.
   const receivers = [
     new PlaneGeometry(15.56, 18.21),
     new PlaneGeometry(11.70, 9.02).translate(0, -13.66, 0),
-    new PlaneGeometry(8.87, 9.21).translate(trophyRoom.threshold + 4.45, -trophyRoom.center, 0)
+    new PlaneGeometry(8.87, 9.21).translate(trophyRoom.threshold + 4.45, -trophyRoom.center, 0),
+    new PlaneGeometry(reception.halfWidth * 2 - 0.16, reception.threshold - reception.end - 0.12)
+      .translate(reception.center, -(reception.threshold + reception.end) / 2, 0)
   ];
   const floor = new Reflector(mergeGeometries(receivers), {
     textureWidth: 512, textureHeight: 288, multisample: 0, clipBias: 0.002, shader: reflectionShader

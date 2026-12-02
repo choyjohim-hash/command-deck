@@ -1,5 +1,5 @@
 import { Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry } from "three";
-import { installShadowLight } from "./architectural-lighting.js";
+import { installAreaLight, installShadowLight } from "./architectural-lighting.js";
 
 export const reception = {
   threshold: -9.15, center: -4.65, end: -18.15, halfWidth: 4.46, doorHalfWidth: 2.25,
@@ -17,10 +17,10 @@ export function buildReception({ scene, box, lamp, texture, pbr }) {
   const width = halfWidth * 2;
   const height = 4.32;
   const stone = pbr("concrete", {
-    color: 0xc0b8a5, repeats: [2.75, 2.55], relief: 0.26, roughnessRange: [0.50, 0.74]
+    color: 0xc7c5bd, repeats: [2.75, 2.55], relief: 0.21, roughnessRange: [0.46, 0.74]
   });
-  const plaster = pbr("concrete", {
-    color: 0xb2b3ac, repeats: [1.55, 1.11], relief: 0.25, roughnessRange: [0.73, 0.90]
+  const plaster = pbr("plaster", {
+    color: 0xb6b7ad, repeats: [5.20, 2.55], relief: 0.39, roughnessRange: [0.76, 0.91]
   });
   const walnut = pbr("walnut", {
     color: 0xbfa386, relief: 0.29, roughnessRange: [0.47, 0.73]
@@ -58,9 +58,11 @@ export function buildReception({ scene, box, lamp, texture, pbr }) {
     box(0.16, 0.036, 7.65, x, height - 0.09, midpoint, frame, scene, 0.007);
     box(0.067, 0.013, 7.53, x, height - 0.113, midpoint, opal, scene, 0.005);
   }
-  for (const z of [-16.45, -11.37]) lamp(0xffdbb4, 36, center - 0.7, 3.72, z, 7.6);
+  installAreaLight(scene, [center - 2.12, height - 0.13, midpoint], [center - 2.12, 0, midpoint],
+    [0.11, 7.53], 0xffe9d3, 5.8);
+  for (const z of [-16.45, -11.37]) lamp(0xffe9d4, 22, center + 1.85, 3.88, z, 6.5);
   installShadowLight(scene, {
-    color: 0xffe4c5, intensity: 73, origin: [-4.8, 4.08, -14.85],
+    color: 0xffe8d2, intensity: 56, origin: [-4.8, 4.08, -14.85],
     aim: [desk.x, 0.55, desk.z], angle: 1.03, distance: 8, mapSize: 1024
   });
 

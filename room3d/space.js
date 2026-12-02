@@ -258,15 +258,15 @@ export function createRoom(onMaterialLoad) {
     light.position.set(x, y, z);
     scene.add(light);
   };
-  scene.add(new HemisphereLight(0xc6ced0, 0x797167, 0.55));
+  scene.add(new HemisphereLight(0xd2dce1, 0x858179, 0.40));
   lamp(0x9bc4e5, 13, 6.9, 2.9, -3.6, 8);
   lamp(0x81bec2, 2.3, 5.29, 1.63, 0.4, 2.6);
   installShadowLight(scene, {
-    color: 0xffe1c6, intensity: 128, origin: [2.7, 4.52, 1.5], aim: [5.0, 0, -1.85],
+    color: 0xffead8, intensity: 103, origin: [2.7, 4.52, 1.5], aim: [5.0, 0, -1.85],
     angle: Math.PI / 3.3, distance: 12, mapSize: 2048
   });
   const floorMaterial = pbr("concrete", {
-    color: 0xc5beb0, relief: 0.31, repeats: [3.7, 4.4], roughnessRange: [0.44, 0.78],
+    color: 0xbec9ce, relief: 0.23, repeats: [3.7, 4.4], roughnessRange: [0.48, 0.78],
     clearcoat: 0.15, clearcoatRoughness: 0.41, specularIntensity: 0.76
   });
   const floor = new Mesh(new PlaneGeometry(15.8, 18.65), floorMaterial);
@@ -274,9 +274,9 @@ export function createRoom(onMaterialLoad) {
   floor.position.z = 0.175;
   floor.receiveShadow = true;
   scene.add(floor);
-  const joint = new MeshStandardMaterial({ color: 0x59554e, roughness: 0.9 });
-  for (let x = -6.72; x < 7.6; x += 2.24) box(0.013, 0.002, 18.4, x, 0.0004, 0, joint);
-  for (let z = -7.5; z < 9; z += 2.5) box(15.56, 0.002, 0.013, 0, 0.0004, z, joint);
+  const joint = new MeshStandardMaterial({ color: 0x343637, roughness: 0.9 });
+  for (let x = -6.72; x < 7.6; x += 2.24) box(0.008, 0.002, 18.4, x, 0.0004, 0, joint);
+  for (let z = -7.5; z < 9; z += 2.5) box(15.56, 0.002, 0.008, 0, 0.0004, z, joint);
   box(15.8, 0.18, 18.6, 0, 4.89, 0, shell);
   for (const [from, to] of [[-7.9, reception.center - 2.55], [reception.center + 2.55, 7.9]]) {
     box(to - from, 4.9, 0.19, (from + to) / 2, 2.45, reception.threshold, shell);
@@ -338,9 +338,9 @@ export function createRoom(onMaterialLoad) {
   for (const height of [1.01, 4.27]) box(0.24, 0.16, 11.56, 7.17, height, windowZ, black);
   for (const z of [-8.79, -6.51, -4.25, -1.97, 0.31, 2.58]) box(0.18, 3.33, 0.095, 7.2, windowY, z, black);
   box(0.44, 0.085, 11.54, 7.13, 0.943, windowZ, steel);
-  const roomOptions = { scene, box, lamp, texture, pbr, interactables, drawers, redraw: onMaterialLoad };
+  const roomOptions = { scene, box, lamp, texture, pbr, photograph, interactables, drawers, redraw: onMaterialLoad };
   buildReception(roomOptions);
-  const { flute, lid } = buildListeningRoom({ ...roomOptions, photograph });
+  const { flute, lid } = buildListeningRoom(roomOptions);
   buildTrophyRoom(roomOptions);
   const updatePool = buildPoolTerrace(roomOptions);
   box(0.34, 1.45, 5.35, poolTerrace.threshold, 4.16, poolTerrace.center, rib);

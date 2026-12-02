@@ -1,4 +1,4 @@
-import { ACESFilmicToneMapping, CurvePath, Euler, LineCurve3, PCFShadowMap, PerspectiveCamera, PointLight, PMREMGenerator, Quaternion, Raycaster, Vector2, Vector3, WebGLRenderer } from "three";
+import { AgXToneMapping, CurvePath, Euler, LineCurve3, PCFShadowMap, PerspectiveCamera, PointLight, PMREMGenerator, Quaternion, Raycaster, Vector2, Vector3, WebGLRenderer } from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { RectAreaLightUniformsLib } from "three/addons/lights/RectAreaLightUniformsLib.js";
 import { createRoom, deskPanel, obstacles, spawn } from "./space.js";
@@ -56,8 +56,8 @@ function startExperience() {
   fluteLight.position.set(-0.37, 0.38, -0.38);
   camera.add(fluteLight);
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-  renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.06;
+  renderer.toneMapping = AgXToneMapping;
+  renderer.toneMappingExposure = 1.19;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   const reflections = makeReflections(renderer, scene);

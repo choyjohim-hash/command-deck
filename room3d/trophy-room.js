@@ -27,7 +27,7 @@ export function buildTrophyRoom({ scene, box, lamp, texture, pbr, interactables 
   room.rotation.y = Math.PI / 2;
   scene.add(room);
   const body = (color, roughness = 0.63, metalness = 0.18) => new MeshStandardMaterial({ color, roughness, metalness });
-  const shell = pbr("concrete", { color: 0x52555a, roughness: 0.92, relief: 0.32, repeats: [2.4, 1.9] });
+  const shell = pbr("plaster", { color: 0x737673, relief: 0.32, repeats: [5.6, 2.8], roughnessRange: [0.72, 0.90] });
   const fabric = pbr("wool", {
     color: 0x53647a, roughnessRange: [0.80, 0.99], relief: 0.46, repeats: [12, 15], sheen: 0.31, sheenRoughness: 0.88
   });
@@ -40,7 +40,7 @@ export function buildTrophyRoom({ scene, box, lamp, texture, pbr, interactables 
   const frame = body(0xc5a677, 0.34, 0.76);
   const glow = new MeshBasicMaterial({ color: 0xffd599, toneMapped: false });
   const cyan = new MeshBasicMaterial({ color: 0xa0c4cc, toneMapped: false });
-  lamp(0xf0e8da, 24, 13.6, 3.03, 5.7, 7.5);
+  lamp(0xf0e8da, 20, 13.6, 3.48, 5.7, 7.5);
 
   box(9.46, 0.16, 9, 0, -0.09, 4.47, slate, room).receiveShadow = true;
   box(5, 0.028, 6.8, 0, 0.018, 3.89, fabric, room, 0.012).receiveShadow = true;
@@ -63,7 +63,7 @@ export function buildTrophyRoom({ scene, box, lamp, texture, pbr, interactables 
     if (z === 6.52) installAreaLight(scene, [x, 3.89, trophyRoom.center], [x, 0, trophyRoom.center], [0.18, 5.85], 0xffe3c4, 9);
   }
   installShadowLight(scene, {
-    color: 0xffe3c4, intensity: 91, origin: [13.95, 3.92, 5.7], aim: [15.08, 0.36, 5.7],
+    color: 0xffe8d0, intensity: 75, origin: [13.95, 3.92, 5.7], aim: [15.08, 0.36, 5.7],
     angle: Math.PI / 3.1, distance: 9, mapSize: 1536
   });
 
