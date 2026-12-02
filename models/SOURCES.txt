@@ -27,6 +27,7 @@ https://creativecommons.org/licenses/by/4.0/
 ARKit facial rig adaptation from VideoIntoBlenderModel:
 https://github.com/s0ck3t/VideoIntoBlenderModel
 This tour adjusts the hairstyle, atlas colours, materials and arm pose, retains the facial shapes used by the tour, and converts the asset to Draco-compressed glTF.
+The face texture and skin-tone grading use the TV10 photograph credited above as a reference. The scan geometry and facial rig remain those of Sophia Animated 003.
 Greeting audio generated with Kokoro. Mouth cues derived from that recording with Rhubarb Lip Sync.
 https://github.com/thewh1teagle/kokoro-onnx
 https://github.com/DanielSWolf/rhubarb-lip-sync
