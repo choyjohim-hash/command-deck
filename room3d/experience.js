@@ -10,6 +10,7 @@ import { findWalkPath } from "./walk-path.js";
 import { connectFluteKeys } from "./flute-voice.js";
 import { makeArchitecturalRenderer } from "./render-quality.js";
 import { reception, receptionFurniture } from "./reception.js";
+import { installReceptionist } from "./receptionist.js";
 
 function startExperience() {
   const canvas = document.querySelector(".room-canvas");
@@ -93,6 +94,7 @@ function startExperience() {
   let flight;
   let transferring = false;
   let dirty = true;
+  const updateReceptionist = installReceptionist(receptionScene, () => { dirty = true; });
   let previousTime = 0;
   let previousWaterFrame = 0;
   let holdingFlute = false;
@@ -814,6 +816,7 @@ function startExperience() {
     }
     if (playing && !flight && (keys.size || velocity.lengthSq() || swimming)) move(elapsed, Math.min(0.25, frameSeconds));
     const poolVisible = root.classList.contains("deck-tour");
+    updateReceptionist(camera.position, poolVisible && currentRoom === "reception" && !flight, time, motion.matches);
     const underwater = swimming && camera.position.y < basin.waterY;
     if (swimming) root.classList.toggle("pool-submerged", underwater);
     if (poolVisible && time - previousWaterFrame >= (swimming ? 24 : 44)
