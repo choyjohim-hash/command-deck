@@ -10,8 +10,8 @@ const artwork = {
 };
 
 export const wallPanels = [
-  { art: "music", x: -7.35, z: 2.65, angle: Math.PI / 2 },
-  { art: "performance", x: -7.35, z: 6.7, angle: Math.PI / 2 },
+  { art: "music", x: -7.14, z: 1.8, angle: Math.PI / 2, scale: 0.72 },
+  { art: "performance", x: -5.68, z: 11.18, angle: Math.PI / 2, scale: 0.88 },
   { art: "acoustics", x: -7.14, z: -0.88, angle: Math.PI / 2, scale: 0.82 },
   { art: "controls", x: -7.14, z: -4.22, angle: Math.PI / 2, scale: 0.82 },
   { art: "security", x: -4.31, z: -8.98, angle: 0, scale: 0.82 },

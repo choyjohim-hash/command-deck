@@ -1,0 +1,159 @@
+import { CatmullRomCurve3, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, TubeGeometry, Vector3 } from "three";
+
+export const poolTerrace = {
+  threshold: -7.75, center: 5.7, end: -20.25, minZ: 0.6, maxZ: 9.0, doorHalfWidth: 2.25,
+  entry: { x: -9.55, y: 1.72, z: 5.7 }
+};
+
+const basin = { x: -15.1, z: 4.33, width: 7.75, depth: 4.47 };
+const loungers = [-16.44, -13.45].map((x) => ({ x, z: 7.66, width: 2.02, depth: 0.78 }));
+export const terraceObstacles = [basin, ...loungers];
+
+export function buildPoolTerrace({ scene, box, lamp, pbr, texture }) {
+  const stone = pbr("concrete", { color: 0x9f9a89, roughness: 0.86, relief: 0.40, repeats: [3, 2] });
+  const coping = new MeshStandardMaterial({ color: 0xacaa9d, roughness: 0.72 });
+  const tile = new MeshStandardMaterial({ color: 0x286671, roughness: 0.35 });
+  const metal = new MeshStandardMaterial({ color: 0x364149, metalness: 0.48, roughness: 0.42 });
+  const cloth = pbr("wool", { color: 0x877d69, roughness: 0.9, relief: 0.3, repeats: [2, 1] });
+  const light = new MeshBasicMaterial({ color: 0xffcf94, toneMapped: false });
+  const { x, z, width, depth } = basin;
+  const { end, threshold, minZ, maxZ } = poolTerrace;
+  const left = x - width / 2;
+  const right = x + width / 2;
+  const near = z - depth / 2;
+  const far = z + depth / 2;
+  const slab = (xmin, xmax, zmin, zmax) => {
+    box(xmax - xmin, 0.24, zmax - zmin, (xmin + xmax) / 2, -0.12, (zmin + zmax) / 2, stone).receiveShadow = true;
+  };
+  slab(end, left, minZ, maxZ);
+  slab(right, threshold + 0.08, minZ, maxZ);
+  slab(left, right, minZ, near);
+  slab(left, right, far, maxZ);
+  box(width, 0.13, depth, x, -1.14, z, tile);
+  for (const side of [-1, 1]) {
+    box(0.14, 1.23, depth, x + side * width / 2, -0.55, z, tile);
+    box(width, 1.23, 0.14, x, -0.55, z + side * depth / 2, tile);
+    box(0.22, 0.092, depth + 0.22, x + side * width / 2, 0.024, z, coping, scene, 0.016);
+    box(width - 0.14, 0.092, 0.22, x, 0.024, z + side * depth / 2, coping, scene, 0.016);
+  }
+  const water = new ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { seconds: { value: 0 } },
+    vertexShader: `
+      varying vec2 poolUV;
+      varying vec3 world;
+      void main() {
+        poolUV = uv;
+        world = (modelMatrix * vec4(position, 1.)).xyz;
+        gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.);
+      }
+    `,
+    fragmentShader: `
+      uniform float seconds;
+      varying vec2 poolUV;
+      varying vec3 world;
+      void main() {
+        vec2 p = poolUV * vec2(13., 8.);
+        float a = sin(dot(p, vec2(2.5, 1.9)) + seconds * .91);
+        float b = sin(dot(p, vec2(-1.4, 3.1)) - seconds * 1.18);
+        float c = cos(dot(p, vec2(2.9, -.8)) + seconds * .72 + b * .6);
+        vec3 n = normalize(vec3(.045 * (a - b), 1., .051 * (c + b)));
+        vec3 eye = normalize(cameraPosition - world);
+        float grazing = pow(1. - max(dot(n, eye), 0.), 4.);
+        float ripples = pow(clamp((a + b + c + 2.) * .23, 0., 1.), 4.);
+        float lamp = exp(-9. * abs(poolUV.y - .61)) * (.47 + .53 * c * c);
+        vec3 color = mix(vec3(.035, .26, .32), vec3(.028, .10, .19), grazing);
+        color += ripples * vec3(.07, .18, .17) + lamp * vec3(.105, .075, .039);
+        gl_FragColor = vec4(color, .81 + grazing * .16);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `
+  });
+  const surface = new Mesh(new PlaneGeometry(width - 0.12, depth - 0.12), water);
+  surface.rotation.x = -Math.PI / 2;
+  surface.position.set(x, -0.13, z);
+  scene.add(surface);
+
+  const ladder = new MeshStandardMaterial({ color: 0xa3bac3, metalness: 0.8, roughness: 0.26 });
+  for (const offset of [-0.24, 0.24]) {
+    const railX = -12.47 + offset;
+    const profile = [
+      [railX, 0.015, far + 0.32], [railX, 0.6, far + 0.26], [railX, 0.77, far + 0.075],
+      [railX, 0.64, far - 0.15], [railX, 0.12, far - 0.19], [railX, -0.79, far - 0.19]
+    ];
+    const rail = new CatmullRomCurve3(profile.map((point) => new Vector3(...point)));
+    scene.add(new Mesh(new TubeGeometry(rail, 24, 0.029, 8, false), ladder));
+  }
+  for (const y of [-0.04, -0.27, -0.5, -0.73]) box(0.5, 0.031, 0.10, -12.47, y, far - 0.19, ladder);
+
+  for (const edge of [minZ, maxZ]) {
+    box(threshold - end, 0.19, 0.22, (end + threshold) / 2, 0.07, edge, stone);
+    box(threshold - end, 0.045, 0.045, (end + threshold) / 2, 1.08, edge, metal);
+    for (let post = end; post < threshold - 0.4; post += 1.72) box(0.044, 1.04, 0.044, post, 0.57, edge, metal);
+  }
+  box(0.23, 0.19, maxZ - minZ, end, 0.07, (minZ + maxZ) / 2, stone);
+  box(0.045, 0.045, maxZ - minZ, end, 1.08, (minZ + maxZ) / 2, metal);
+  for (let post = minZ; post < maxZ; post += 1.4) box(0.044, 1.04, 0.044, end, 0.57, post, metal);
+  for (const { x: lx, z: lz } of loungers) {
+    box(1.9, 0.095, 0.73, lx, 0.24, lz, metal, scene, 0.025);
+    box(1.19, 0.12, 0.71, lx + 0.30, 0.34, lz, cloth, scene, 0.042);
+    const backrest = box(0.75, 0.13, 0.71, lx - 0.57, 0.49, lz, cloth, scene, 0.042);
+    backrest.rotation.z = -0.57;
+    for (const dx of [-0.69, 0.68]) box(0.07, 0.24, 0.64, lx + dx, 0.12, lz, metal, scene, 0.014);
+  }
+  for (const bx of [-19.6, -11.8]) {
+    box(0.19, 0.83, 0.19, bx, 0.41, 8.64, metal, scene, 0.025);
+    box(0.16, 0.15, 0.16, bx, 0.73, 8.64, light, scene, 0.018);
+    lamp(0xffc789, 16, bx, 0.82, 8.51, 4.8);
+  }
+  lamp(0x92cde8, 24, -12, 2.8, 4.6, 7.5);
+
+  const skyline = new Mesh(new PlaneGeometry(79, 40), new MeshBasicMaterial({
+    map: texture(1600, 810, drawSkyline), toneMapped: false, fog: false
+  }));
+  skyline.position.set(-44, 5, 4.4);
+  skyline.rotation.y = Math.PI / 2;
+  scene.add(skyline);
+
+  return (seconds) => { water.uniforms.seconds.value = seconds; };
+}
+
+function drawSkyline(c, w, h) {
+  const sky = c.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, "#060b17");
+  sky.addColorStop(0.45, "#121f33");
+  sky.addColorStop(0.66, "#384455");
+  sky.addColorStop(1, "#101b29");
+  c.fillStyle = sky;
+  c.fillRect(0, 0, w, h);
+  const haze = c.createRadialGradient(820, 515, 30, 820, 515, 420);
+  haze.addColorStop(0, "rgba(186,142,107,.26)");
+  haze.addColorStop(1, "rgba(186,142,107,0)");
+  c.fillStyle = haze;
+  c.fillRect(0, 0, w, h);
+  for (let i = 0; i < 140; i += 1) {
+    const x = (i * 177.19) % w;
+    const y = ((i * i + 13) * 23.21) % 345;
+    c.fillStyle = i % 12 === 0 ? "#8f9bac" : "#546171";
+    c.fillRect(x, y, i % 12 === 0 ? 1.45 : 0.8, 0.8);
+  }
+  for (const [base, step, color] of [[537, 33, "#243340"], [581, 47, "#13212b"]]) {
+    for (let i = 0; i * step < w; i += 1) {
+      const height = 10 + ((i * 73 + i * i * 3) % 91);
+      const x = i * step;
+      c.fillStyle = color;
+      c.fillRect(x, base - height, step - 3, h - base + height);
+      c.fillRect(x + 4, base - height - 4, step * 0.52, 5);
+      for (let y = base - height + 10; y < base - 4; y += 10) {
+        for (let col = 6; col < step - 6; col += 8) {
+          if ((i + y + col * col) % 11 > 3) continue;
+          c.fillStyle = (i + y) % 3 ? "#957e62" : "#788b96";
+          c.globalAlpha = 0.61;
+          c.fillRect(x + col, y, 2.5, 1.8);
+          c.globalAlpha = 1;
+        }
+      }
+    }
+  }
+}

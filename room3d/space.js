@@ -12,6 +12,7 @@ import { drawWallArt, wallPanels } from "./wall-art.js";
 import { buildListeningRoom, listeningRoom } from "./listening-room.js";
 import { buildSharedDoor } from "./shared-door.js";
 import { buildTrophyRoom, trophyRoom } from "./trophy-room.js";
+import { buildPoolTerrace, poolTerrace } from "./pool-terrace.js";
 import { buildCommandDeck, deckFurniture } from "./command-deck.js";
 import { buildOperatorDesk, buildPlantModel, chairFootprints } from "./deck-furniture.js";
 import { makeMaterialLibrary, monitorGlass } from "./architectural-materials.js";
@@ -284,7 +285,7 @@ export function createRoom(onMaterialLoad) {
   box(5.12, 0.06, 0.42, 0, 3.41, listeningRoom.threshold, gold);
   for (const side of [-1, 1]) {
     const x = side * 7.75;
-    const wallIntervals = side < 0 ? [[-9.25, 9.25]] : [[-9.25, 3.15], [8.25, 9.25]];
+    const wallIntervals = side < 0 ? [[-9.25, poolTerrace.center - 2.55], [poolTerrace.center + 2.55, 9.25]] : [[-9.25, 3.15], [8.25, 9.25]];
     for (const [from, to] of wallIntervals) {
       const midpoint = (from + to) / 2;
       if (side > 0 && from < 0) {
@@ -296,7 +297,7 @@ export function createRoom(onMaterialLoad) {
       box(0.34, 0.16, to - from, x - side * 0.12, 0.14, midpoint, rib);
       box(0.05, 0.027, to - from, x - side * 0.33, 0.24, midpoint, side === -1 ? cyan : gold);
     }
-    const panelCenters = side < 0 ? [-6.7, -2.2, 2.2, 6.7] : [];
+    const panelCenters = side < 0 ? [-6.7, -2.2] : [];
     for (const z of panelCenters) {
       box(0.23, 3.92, 4.16, x - side * 0.08, 2.38, z, panels);
       box(0.13, 3.53, 3.82, x - side * 0.24, 2.4, z, rib);
@@ -332,45 +333,45 @@ export function createRoom(onMaterialLoad) {
   const roomOptions = { scene, box, lamp, texture, pbr, interactables, redraw: onMaterialLoad };
   const { flute, lid } = buildListeningRoom({ ...roomOptions, photograph });
   buildTrophyRoom(roomOptions);
+  const updatePool = buildPoolTerrace(roomOptions);
+  box(0.34, 1.45, 5.35, poolTerrace.threshold, 4.16, poolTerrace.center, rib);
+  box(0.42, 0.06, 5.12, poolTerrace.threshold, 3.41, poolTerrace.center, gold);
+  for (const side of [-1, 1]) {
+    box(0.54, 3.52, 0.22, poolTerrace.threshold, 1.76, poolTerrace.center + side * 2.56, steel);
+  }
   box(0.34, 1.45, 5.35, trophyRoom.threshold, 4.16, trophyRoom.center, rib);
   box(0.42, 0.06, 5.12, trophyRoom.threshold, 3.41, trophyRoom.center, gold);
   for (const side of [-1, 1]) {
     box(0.54, 3.52, 0.22, trophyRoom.threshold, 1.76, trophyRoom.center + side * 2.56, steel);
   }
-  const plaqueMap = texture(730, 112, (ctx, w, h) => {
-    ctx.fillStyle = "#15252d";
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = "#f0d5a4";
-    ctx.font = "bold 57px sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("TROPHY ROOM", w / 2, h / 2);
-  });
-  for (const [x, y, z, angle] of [
-    [trophyRoom.threshold - 0.183, 3.76, trophyRoom.center, -Math.PI / 2],
-    [trophyRoom.threshold + 0.183, 3.76, trophyRoom.center, Math.PI / 2],
-    [0, 3.76, listeningRoom.threshold - 0.183, Math.PI]
+  for (const [x, z, angle, label] of [
+    [trophyRoom.threshold - 0.183, trophyRoom.center, -Math.PI / 2, "TROPHY ROOM"],
+    [trophyRoom.threshold + 0.183, trophyRoom.center, Math.PI / 2, "TROPHY ROOM"],
+    [0, listeningRoom.threshold - 0.183, Math.PI, "MUSIC LOUNGE"],
+    [poolTerrace.threshold + 0.183, poolTerrace.center, Math.PI / 2, "POOL TERRACE"],
+    [poolTerrace.threshold - 0.183, poolTerrace.center, -Math.PI / 2, "COMMAND DECK"]
   ]) {
     const sign = new Mesh(new PlaneGeometry(2.72, 0.37), new MeshBasicMaterial({
-      map: angle === Math.PI ? texture(730, 112, (ctx, w, h) => {
+      map: texture(730, 112, (ctx, w, h) => {
         ctx.fillStyle = "#15252d";
         ctx.fillRect(0, 0, w, h);
         ctx.fillStyle = "#f0d5a4";
         ctx.font = "bold 57px sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText("MUSIC LOUNGE", w / 2, h / 2);
-      }) : plaqueMap,
+        ctx.fillText(label, w / 2, h / 2);
+      }),
       toneMapped: false
     }));
-    sign.position.set(x, y, z);
+    sign.position.set(x, 3.76, z);
     sign.rotation.y = angle;
     scene.add(sign);
   }
   const doorSpecs = { scene, box, interactables, panels, steel, rib };
   const doors = {
     lounge: buildSharedDoor({ ...doorSpecs, id: "lounge", z: listeningRoom.threshold }),
-    trophy: buildSharedDoor({ ...doorSpecs, id: "trophy", x: trophyRoom.threshold, z: trophyRoom.center, angle: Math.PI / 2 })
+    trophy: buildSharedDoor({ ...doorSpecs, id: "trophy", x: trophyRoom.threshold, z: trophyRoom.center, angle: Math.PI / 2 }),
+    pool: buildSharedDoor({ ...doorSpecs, id: "pool", x: poolTerrace.threshold, z: poolTerrace.center, angle: Math.PI / 2 })
   };
 
   const diffuser = new MeshBasicMaterial({ color: 0xe6cfb6, toneMapped: false });
@@ -447,5 +448,5 @@ export function createRoom(onMaterialLoad) {
     alarm.lampMaterial.color.setHex(state.alarm === "active" ? 0xff805f
       : state.alarm === "acknowledged" ? 0xffc482 : 0x8bb0bf);
   }
-  return { scene, interactables, updateTank, doors, flute, lid };
+  return { scene, interactables, updateTank, updatePool, doors, flute, lid };
 }

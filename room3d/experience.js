@@ -1,9 +1,11 @@
-import { ACESFilmicToneMapping, PCFShadowMap, PerspectiveCamera, PointLight, PMREMGenerator, Quaternion, Raycaster, Vector2, Vector3, WebGLRenderer } from "three";
+import { ACESFilmicToneMapping, Euler, PCFShadowMap, PerspectiveCamera, PointLight, PMREMGenerator, Quaternion, Raycaster, Vector2, Vector3, WebGLRenderer } from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { RectAreaLightUniformsLib } from "three/addons/lights/RectAreaLightUniformsLib.js";
 import { bounds, createRoom, deskPanel, obstacles, spawn } from "./space.js";
 import { listeningRoom, loungeFurniture } from "./listening-room.js";
 import { trophyRoom, trophyFurniture } from "./trophy-room.js";
+import { poolTerrace, terraceObstacles } from "./pool-terrace.js";
+import { findWalkPath } from "./walk-path.js";
 import { connectFluteKeys } from "./flute-voice.js";
 import { makeArchitecturalRenderer } from "./render-quality.js";
 
@@ -27,10 +29,11 @@ function startExperience() {
   const root = document.documentElement;
   RectAreaLightUniformsLib.init();
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-  const { scene, interactables, updateTank, doors, flute, lid } = createRoom(() => { dirty = true; });
+  const { scene, interactables, updateTank, updatePool, doors, flute, lid } = createRoom(() => { dirty = true; });
   const doorsByLocation = [
     { id: "lounge", geometry: doors.lounge, threshold: listeningRoom.threshold, axis: "z", across: "x", center: 0, room: listeningRoom },
-    { id: "trophy", geometry: doors.trophy, threshold: trophyRoom.threshold, axis: "x", across: "z", center: trophyRoom.center, room: trophyRoom }
+    { id: "trophy", geometry: doors.trophy, threshold: trophyRoom.threshold, axis: "x", across: "z", center: trophyRoom.center, room: trophyRoom },
+    { id: "pool", geometry: doors.pool, threshold: poolTerrace.threshold, axis: "x", across: "z", center: poolTerrace.center, room: poolTerrace }
   ];
   for (const door of doorsByLocation) Object.assign(door, { open: false, progress: 0 });
   const doorFor = (id) => doorsByLocation.find((door) => door.id === id);
@@ -67,6 +70,7 @@ function startExperience() {
   let transferring = false;
   let dirty = true;
   let previousTime = 0;
+  let previousWaterFrame = 0;
   let holdingFlute = false;
   let currentRoom;
   const keys = new Set();
@@ -77,6 +81,8 @@ function startExperience() {
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const clamp = (value, lower, upper) => Math.max(lower, Math.min(value, upper));
   const locked = () => document.pointerLockElement === canvas;
+  const routeLook = new Quaternion();
+  const heading = new Euler(0, 0, 0, "YXZ");
 
   function transferRoom(change) {
     if (motion.matches) {
@@ -117,24 +123,41 @@ function startExperience() {
     return { position, rotation };
   }
 
-  function flyTo(pose, duration, arrive) {
+  function flyTo(pose, duration, arrive, route) {
     flight = {
       start: performance.now(),
       duration: motion.matches ? 0 : duration,
       origin: { position: camera.position.clone(), rotation: camera.quaternion.clone() },
       destination: pose,
-      arrive
+      arrive,
+      route
     };
     root.classList.add("room-camera-moving");
     dirty = true;
   }
 
   function animateFlight(time) {
-    const { origin, destination, start, duration, arrive } = flight;
+    const { origin, destination, start, duration, arrive, route } = flight;
+    if (route?.doors.some((door) => door.progress < 1)) {
+      flight.start = time;
+      return;
+    }
     const progress = duration ? clamp((time - start) / duration, 0, 1) : 1;
     const eased = progress * progress * (3 - 2 * progress);
-    camera.position.lerpVectors(origin.position, destination.position, eased);
-    camera.quaternion.slerpQuaternions(origin.rotation, destination.rotation, eased);
+    if (route && progress < 1) {
+      camera.position.copy(route.path.getPoint(eased));
+      const ahead = route.path.getPoint(Math.min(1, eased + 1.7 / route.length));
+      const lookYaw = Math.atan2(camera.position.x - ahead.x, camera.position.z - ahead.z);
+      routeLook.setFromEuler(heading.set(0.03, lookYaw, 0));
+      const weight = clamp(progress / 0.21, 0, 1);
+      const arrival = clamp((progress - 0.73) / 0.27, 0, 1);
+      camera.quaternion.slerpQuaternions(origin.rotation, routeLook, weight * weight * (3 - 2 * weight));
+      camera.quaternion.slerp(destination.rotation, arrival * arrival * (3 - 2 * arrival));
+      updateRoomLabel();
+    } else {
+      camera.position.lerpVectors(origin.position, destination.position, eased);
+      camera.quaternion.slerpQuaternions(origin.rotation, destination.rotation, eased);
+    }
     if (progress === 1) {
       flight = undefined;
       root.classList.remove("room-camera-moving");
@@ -330,7 +353,7 @@ function startExperience() {
       originalPose = { position: camera.position.clone(), rotation: camera.quaternion.clone() };
     }
     station = display;
-    const remote = camera.position.x > trophyRoom.threshold || camera.position.z > listeningRoom.threshold;
+    const remote = roomAt(camera.position.x, camera.position.z) !== "deck";
     if (remote) transferRoom(() => {
       if (station !== display) return;
       const pose = screenPose(display);
@@ -344,7 +367,7 @@ function startExperience() {
   document.addEventListener("portfolio-monitor-close", () => {
     if (!originalPose) return;
     station = undefined;
-    const remote = originalPose.position.x > trophyRoom.threshold || originalPose.position.z > listeningRoom.threshold;
+    const remote = roomAt(originalPose.position.x, originalPose.position.z) !== "deck";
     const restoreFocus = () => {
       originalPose = undefined;
       enter.focus({ preventScroll: true });
@@ -361,6 +384,17 @@ function startExperience() {
     if (locked() && playing) aim(event.movementX, event.movementY);
   });
   window.addEventListener("keydown", (event) => {
+    if (event.code === "Escape" && flight?.route) {
+      flight = undefined;
+      root.classList.remove("room-camera-moving");
+      const view = heading.setFromQuaternion(camera.quaternion);
+      yaw = view.y;
+      pitch = view.x;
+      updateRoomLabel();
+      enter.focus({ preventScroll: true });
+      dirty = true;
+      return;
+    }
     if (holdingFlute) {
       if (event.key === "Escape") setHoldingFlute(false);
       if (!event.repeat && /^[1-8]$/.test(event.key) && !event.ctrlKey && !event.altKey && !event.metaKey) {
@@ -420,37 +454,41 @@ function startExperience() {
     if (horizontal || vertical) aim(horizontal * seconds * 480, vertical * seconds * 340);
   }
 
-  function isWalkable(x, z) {
+  function roomAt(x, z) {
+    if (x < poolTerrace.threshold) return "pool";
+    if (x > trophyRoom.threshold) return "trophy";
+    return z > listeningRoom.threshold ? "lounge" : "deck";
+  }
+
+  function isWalkable(x, z, routeDoors = []) {
     const position = { x, z };
-    const inTrophy = x > trophyRoom.threshold;
-    const inLounge = z > listeningRoom.threshold && !inTrophy;
-    const furniture = inTrophy ? trophyFurniture : inLounge ? loungeFurniture : obstacles;
+    const roomId = roomAt(x, z);
+    const furniture = { trophy: trophyFurniture, lounge: loungeFurniture, pool: terraceObstacles, deck: obstacles }[roomId];
     const occupied = furniture.some((item) => Math.abs(x - item.x) < item.width / 2 + 0.32
       && Math.abs(z - item.z) < item.depth / 2 + 0.32);
     if (occupied) return false;
-    for (const { threshold, axis, across, center, geometry, room } of doorsByLocation) {
-      if (inTrophy && axis === "z") continue;
+    for (const door of doorsByLocation) {
+      const { threshold, axis, across, center, geometry, room } = door;
+      if (roomId === "trophy" && axis === "z") continue;
       if (Math.abs(position[axis] - threshold) >= 0.43) continue;
       const offset = position[across] - center;
-      if (Math.abs(offset) >= room.doorHalfWidth || !geometry.allowsPassage(offset)) return false;
+      if (Math.abs(offset) >= room.doorHalfWidth - 0.12 || (!routeDoors.includes(door) && !geometry.allowsPassage(offset))) return false;
     }
-    if (inTrophy) return x < trophyRoom.end - 0.4 && Math.abs(z - trophyRoom.center) < trophyRoom.halfWidth - 0.36;
-    if (inLounge) return z < listeningRoom.end - 0.4 && Math.abs(x) < listeningRoom.halfWidth - 0.36;
-    return z > -bounds.z + 0.36 && x > -bounds.x + 0.36 && x < trophyRoom.threshold;
+    if (roomId === "trophy") return x < trophyRoom.end - 0.4 && Math.abs(z - trophyRoom.center) < trophyRoom.halfWidth - 0.36;
+    if (roomId === "lounge") return z < listeningRoom.end - 0.4 && Math.abs(x) < listeningRoom.halfWidth - 0.36;
+    if (roomId === "pool") return x > poolTerrace.end + 0.37 && z > poolTerrace.minZ + 0.36 && z < poolTerrace.maxZ - 0.36;
+    return z > -bounds.z + 0.36;
   }
 
   function updateRoomLabel() {
-    const inTrophy = camera.position.x > trophyRoom.threshold;
-    const inLounge = camera.position.z > listeningRoom.threshold && !inTrophy;
-    root.classList.toggle("in-trophy-room", inTrophy);
-    root.classList.toggle("in-listening-room", inLounge);
-    const room = inTrophy ? "trophy" : inLounge ? "lounge" : "deck";
+    const room = roomAt(camera.position.x, camera.position.z);
     if (room !== currentRoom) {
       currentRoom = room;
       const guides = {
         deck: "Click a monitor or a console control.",
         lounge: "Pick up the flute or use the soundtrack panel.",
-        trophy: "Click a display case to open its exhibit."
+        trophy: "Click a display case to open its exhibit.",
+        pool: "Walk around the pool or head back through the terrace door."
       };
       for (const button of shortcuts) {
         if (button.dataset.roomShortcut === room) {
@@ -470,7 +508,7 @@ function startExperience() {
     door.open = open;
     const button = doorButtons.find((item) => item.dataset.doorToggle === door.id);
     button.setAttribute("aria-pressed", String(open));
-    button.textContent = `${open ? "Close" : "Open"} ${door.id === "trophy" ? "trophy" : "lounge"} door`;
+    button.textContent = `${open ? "Close" : "Open"} ${door.id === "pool" ? "terrace" : door.id} door`;
     dirty = true;
   }
 
@@ -496,18 +534,24 @@ function startExperience() {
       if (flight || station || playing || holdingFlute || transferring) return;
       const room = button.dataset.roomShortcut;
       if (room === currentRoom) return;
-      for (const menu of roomMenus) menu.open = false;
       const door = doorFor(room);
-      const destination = door ? door.room.entry : spawn;
-      if (door) setDoorOpen(door, true);
-      transferRoom(() => {
-        yaw = room === "trophy" ? -Math.PI / 2 : room === "lounge" ? Math.PI : spawn.yaw;
+      const entry = door ? door.room.entry : spawn;
+      const destination = new Vector3(entry.x, entry.y, entry.z);
+      const routeDoors = [doorFor(currentRoom), door].filter(Boolean);
+      const path = findWalkPath(camera.position.clone(), destination, (x, z) => isWalkable(x, z, routeDoors));
+      if (!path) return;
+      for (const menu of roomMenus) menu.open = false;
+      for (const routeDoor of routeDoors) setDoorOpen(routeDoor, true);
+      const viewYaw = { trophy: -Math.PI / 2, lounge: Math.PI, pool: Math.PI / 2, deck: spawn.yaw }[room];
+      const rotation = new Quaternion().setFromEuler(heading.set(0.03, viewYaw, 0));
+      const length = path.getLength();
+      flyTo({ position: destination, rotation }, Math.max(1150, length * 220), () => {
+        yaw = viewYaw;
         pitch = 0.03;
-        camera.position.set(destination.x, destination.y, destination.z);
         updateRoomLabel();
         highlight();
-        dirty = true;
-      });
+        button.focus({ preventScroll: true });
+      }, { path, length, doors: routeDoors });
     });
   }
 
@@ -576,6 +620,12 @@ function startExperience() {
       dirty = true;
     }
     if (playing && (keys.size || velocity.lengthSq())) move(elapsed);
+    if ((currentRoom === "pool" || flight?.route?.doors.some((door) => door.id === "pool"))
+      && time - previousWaterFrame >= 44 && !motion.matches && root.classList.contains("deck-tour")) {
+      updatePool(time / 1000);
+      previousWaterFrame = time;
+      dirty = true;
+    }
     if (playing && !locked() && pointer) turnAtEdge(elapsed);
     if (!dirty || (!root.classList.contains("deck-tour") && !flight && !station)) return;
     if (playing) highlight(chooseAt(cursor.set(0, 0)));

@@ -1,4 +1,5 @@
 import { CylinderGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry } from "three";
+import { poolTerrace } from "./pool-terrace.js";
 
 const briefing = { x: -0.54, z: -1.66, width: 1.42, depth: 3.58 };
 const briefingSeats = [-2.92, -0.62].map((z) => ({ x: -1.89, z, width: 0.59, depth: 0.59 }));
@@ -14,12 +15,13 @@ export function buildCommandDeck({ scene, box, texture, lamp, steel, black, pbr 
   const trim = new MeshBasicMaterial({ color: 0xf6c89e, toneMapped: false });
 
   for (let z = -8.54; z <= 8.6; z += 1.21) {
+    if (Math.abs(z - poolTerrace.center) < 2.55 + 0.585) continue;
     box(0.085, 4.33, 1.17, -7.26, 2.38, z, graphite, scene, 0.012);
   }
   for (let z = -8.29; z < -5.03; z += 0.18) {
     box(0.135, 4.22, 0.065, -7.18, 2.31, z, timber, scene, 0.012);
   }
-  for (const z of [-7.72, -4.54, -1.28, 2.12, 5.57]) {
+  for (const z of [-7.72, -4.54, -1.28, 2.12]) {
     box(0.12, 0.016, 0.26, -6.93, 0.02, z, bronze, scene, 0.007);
     box(0.041, 0.008, 0.15, -6.93, 0.031, z, trim);
   }
