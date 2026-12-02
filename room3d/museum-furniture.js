@@ -7,8 +7,13 @@ export function buildExhibitCase({ box, parent, veneer, frame, base, fabric, lig
   const glass = architecturalGlass({ roughness: 0.10 });
   const lower = box(1.59, 0.068, 0.99, 0, 0.055, 0, blackenedMetal, parent, 0.015);
   lower.castShadow = lower.receiveShadow = true;
-  const pedestal = box(1.55, 1.055, 0.945, 0, 0.622, 0, veneer, parent, 0.034);
+  const pedestal = box(1.51, 1.01, 0.91, 0, 0.618, 0, veneer, parent, 0.036);
   pedestal.castShadow = pedestal.receiveShadow = true;
+  box(1.37, .087, .824, 0, .129, 0, blackenedMetal, parent, .012).receiveShadow = true;
+  box(1.46, .72, .013, 0, .522, .456, blackenedMetal, parent, .008);
+  box(1.414, .682, .023, 0, .522, .465, veneer, parent, .013).receiveShadow = true;
+  for (const x of [-.73,.73]) box(.008, .718, .017, x, .522, .463, frame, parent, .002);
+  box(1.538, .029, .934, 0, 1.115, 0, blackenedMetal, parent, .005);
   box(1.43, 0.77, 0.022, 0, 0.711, -0.481, base, parent, 0.013);
   box(1.56, 0.015, 0.96, 0, 1.13, 0, blackenedMetal, parent, 0.004);
   box(1.64, 0.086, 1.01, 0, 1.189, 0, frame, parent, 0.022);
@@ -25,8 +30,8 @@ export function buildExhibitCase({ box, parent, veneer, frame, base, fabric, lig
     box(width + 0.026, 0.017, 0.028, 0, top, side * depth / 2, frame, parent, 0.004);
     box(0.027, 0.017, depth, side * width / 2, top, 0, frame, parent, 0.004);
     for (const end of [-1, 1]) {
-      box(0.020, height, 0.020, side * width / 2, middle, end * depth / 2, frame, parent, 0.004);
-      box(0.051, 0.068, 0.051, side * width / 2, top - 0.031, end * depth / 2, blackenedMetal, parent, 0.006);
+      box(0.014, height, 0.014, side * width / 2, middle, end * depth / 2, frame, parent, 0.003);
+      box(0.032, 0.055, 0.032, side * width / 2, top - 0.025, end * depth / 2, blackenedMetal, parent, 0.005);
     }
   }
   box(width, 0.009, depth, 0, top - 0.007, 0, glass, parent, 0.004);

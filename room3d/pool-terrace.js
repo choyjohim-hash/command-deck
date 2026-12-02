@@ -1,5 +1,6 @@
 import { BackSide, CatmullRomCurve3, CylinderGeometry, DoubleSide, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, TubeGeometry, Vector3, Vector4 } from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
+import { buildTerraceLounger } from "./seating.js";
 import { makePoolParticles } from "./pool-particles.js";
 
 export const poolTerrace = {
@@ -217,13 +218,7 @@ export function buildPoolTerrace({ scene, box, lamp, pbr, photograph, interactab
   box(0.23, 0.19, maxZ - minZ, end, 0.07, (minZ + maxZ) / 2, stone);
   box(0.045, 0.045, maxZ - minZ, end, 1.08, (minZ + maxZ) / 2, metal);
   for (let post = minZ; post < maxZ; post += 1.4) box(0.044, 1.04, 0.044, end, 0.57, post, metal);
-  for (const { x: lx, z: lz } of loungers) {
-    box(1.9, 0.095, 0.73, lx, 0.24, lz, metal, scene, 0.025);
-    box(1.19, 0.12, 0.71, lx + 0.30, 0.34, lz, cloth, scene, 0.042);
-    const backrest = box(0.75, 0.13, 0.71, lx - 0.57, 0.49, lz, cloth, scene, 0.042);
-    backrest.rotation.z = -0.57;
-    for (const dx of [-0.69, 0.68]) box(0.07, 0.24, 0.64, lx + dx, 0.12, lz, metal, scene, 0.014);
-  }
+  for (const item of loungers) buildTerraceLounger({ scene, box, item, cloth, metal });
   for (const bx of [-19.6, -11.8]) {
     box(0.19, 0.83, 0.19, bx, 0.41, 8.64, metal, scene, 0.025);
     box(0.16, 0.15, 0.16, bx, 0.73, 8.64, light, scene, 0.018);

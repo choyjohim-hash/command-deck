@@ -2,7 +2,7 @@ import { CylinderGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneG
 import { poolTerrace } from "./pool-terrace.js";
 
 const briefing = { x: -0.54, z: -1.66, width: 1.42, depth: 3.58 };
-const briefingSeats = [-2.92, -0.62].map((z) => ({ x: -1.89, z, width: 0.59, depth: 0.59 }));
+export const briefingSeats = [-2.92, -0.62].map((z) => ({ x: -1.89, z, width: 0.59, depth: 0.59 }));
 const wallCabinet = { x: -0.60, z: -8.34, width: 4.22, depth: 0.76 };
 const equipmentRack = { x: 2.28, z: -8.32, width: 1.23, depth: 0.87 };
 const serviceBench = { x: -6.65, z: 2.6, width: 0.84, depth: 3.55 };
@@ -61,7 +61,6 @@ export function buildCommandDeck({ scene, box, texture, lamp, steel, black, pbr 
 
 function furnishCommandDeck({ scene, box, texture, steel, black, timber, trim }) {
   const powderCoat = new MeshStandardMaterial({ color: 0x43494a, roughness: 0.53, metalness: 0.46 });
-  const seat = new MeshStandardMaterial({ color: 0x383630, roughness: 0.83 });
   const rubber = new MeshStandardMaterial({ color: 0x1e221f, roughness: 0.92 });
   const status = new MeshBasicMaterial({ color: 0x82ad98 });
   const solid = (width, height, depth, x, y, z, material, radius = 0.016) => {
@@ -126,9 +125,13 @@ function furnishCommandDeck({ scene, box, texture, steel, black, timber, trim })
   solid(width, 0.079, depth, x, 0.92, z, timber, 0.035);
   box(width - 0.13, 0.065, depth - 0.15, x, 0.851, z, powderCoat, scene, 0.011);
   for (const offset of [-1.26, 1.26]) {
-    solid(0.089, 0.75, 0.26, x, 0.45, z + offset, powderCoat);
-    solid(1.04, 0.059, 0.23, x, 0.065, z + offset, powderCoat);
-    box(0.89, 0.025, 0.171, x, 0.018, z + offset, rubber, scene, 0.009);
+    for (const side of [-1, 1]) {
+      const leg = solid(0.063, 0.78, 0.064, x + side * .52, .432, z + offset, powderCoat, .013);
+      leg.rotation.z = side * .13;
+      box(.091, .026, .092, x + side * .569, .022, z + offset, rubber, scene, .009);
+      box(.12, .021, .155, x + side * .47, .815, z + offset, steel, scene, .008);
+    }
+    box(1.01, .048, .055, x, .746, z + offset, powderCoat, scene, .009);
   }
   const plan = texture(896, 590, (c, w, h) => {
     c.fillStyle = "#b9c6c2";
@@ -149,13 +152,6 @@ function furnishCommandDeck({ scene, box, texture, steel, black, timber, trim })
   sheet.rotation.set(-Math.PI / 2, 0, 0.12);
   box(0.44, 0.033, 0.29, x - 0.24, 0.978, z - 0.42, powderCoat, scene, 0.018);
   box(0.30, 0.008, 0.013, x - 0.24, 0.998, z - 0.37, trim, scene, 0.003);
-  for (const { x: seatX, z: seatZ } of briefingSeats) {
-    solid(0.47, 0.14, 0.48, seatX, 0.57, seatZ, seat, 0.061);
-    solid(0.12, 0.26, 0.47, seatX - 0.19, 0.74, seatZ, seat, 0.051);
-    box(0.068, 0.33, 0.067, seatX - 0.20, 0.62, seatZ, powderCoat, scene, 0.012);
-    solid(0.067, 0.47, 0.068, seatX, 0.28, seatZ, steel, 0.014);
-    solid(0.51, 0.055, 0.51, seatX, 0.032, seatZ, powderCoat, 0.026);
-  }
 
   const { x: benchX, z: benchZ, depth: benchDepth } = serviceBench;
   solid(0.82, 0.064, benchDepth, benchX, 0.97, benchZ, timber);

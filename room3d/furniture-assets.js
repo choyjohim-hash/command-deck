@@ -18,11 +18,11 @@ export function installFurniture({ scene, file, placements, tint, redraw }) {
         item.material.color.setHex(tint);
       }
     });
-    for (const { x, z, yaw, width = size.x, depth = size.z } of placements) {
+    for (const { x, z, yaw, width = size.x, height = size.y, depth = size.z } of placements) {
       const furniture = new Group();
       furniture.position.set(x, 0, z);
       furniture.rotation.y = yaw;
-      furniture.scale.set(width / size.x, 1, depth / size.z);
+      furniture.scale.set(width / size.x, height / size.y, depth / size.z);
       furniture.add(asset.clone(true));
       scene.add(furniture);
     }

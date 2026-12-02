@@ -1,9 +1,7 @@
-import {
-  CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial,
-  PlaneGeometry, SphereGeometry, TorusGeometry
-} from "three";
+import { Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry } from "three";
 import { installAreaLight, installShadowLight } from "./architectural-lighting.js";
 import { buildExhibitCase } from "./museum-furniture.js";
+import { addExhibitObject } from "./exhibit-objects.js";
 
 export const trophyRoom = {
   threshold: 7.75, center: 5.7, end: 16.65, halfWidth: 4.65, doorHalfWidth: 2.25,
@@ -11,10 +9,10 @@ export const trophyRoom = {
 };
 
 const exhibits = [
-  { id: "echo", label: "EchoFlow", kind: "loop", category: "GLOBAL CHALLENGE LAB", color: 0x62e1d4 },
-  { id: "acoustic", label: "Acoustic Flow Monitor", kind: "spectrum", category: "153 LABELLED RECORDINGS", color: 0x80bcff },
-  { id: "academics", label: "Academic milestones", kind: "molecule", category: "CHEMICAL ENGINEERING", color: 0xf6ca81 },
-  { id: "music", label: "ABRSM Grade 6", kind: "medal", category: "FLUTE PERFORMANCE", color: 0xeeb3eb }
+  { id: "echo", label: "EchoFlow", category: "GLOBAL CHALLENGE LAB" },
+  { id: "acoustic", label: "Acoustic Flow Monitor", category: "153 LABELLED RECORDINGS" },
+  { id: "academics", label: "Academic milestones", category: "CHEMICAL ENGINEERING" },
+  { id: "music", label: "ABRSM Grade 6", category: "FLUTE PERFORMANCE" }
 ];
 
 export const trophyFurniture = exhibits.map((_, i) => ({
@@ -78,7 +76,7 @@ export function buildTrophyRoom({ scene, box, lamp, texture, pbr, interactables 
     pedestal.rotation.y = Math.PI;
     room.add(pedestal);
     buildExhibitCase({ box, parent: pedestal, veneer, frame, base: slate, fabric, light: glow });
-    addObject(exhibit, pedestal, box, frame);
+    addExhibitObject({ id: exhibit.id, pedestal, box, texture });
     const sign = plaque(texture, exhibit.label, exhibit.category, 1.54, 0.46);
     sign.position.set(0, 0.95, 0.505);
     pedestal.add(sign);
@@ -103,44 +101,4 @@ function plaque(texture, title, subtitle, width, height) {
     ctx.fillText(subtitle, w / 2, 155, w - 58);
   });
   return new Mesh(new PlaneGeometry(width, height), new MeshBasicMaterial({ map, toneMapped: false }));
-}
-
-function addObject(exhibit, pedestal, box, metal) {
-  const tint = new MeshStandardMaterial({
-    color: exhibit.color, metalness: 0.67, roughness: 0.32
-  });
-  function mount(geometry, material, x, y, z) {
-    const piece = new Mesh(geometry, material);
-    piece.position.set(x, y, z);
-    piece.castShadow = piece.receiveShadow = true;
-    pedestal.add(piece);
-    return piece;
-  }
-  if (exhibit.kind === "loop") {
-    const loop = mount(new TorusGeometry(0.257, 0.042, 16, 48), tint, 0, 1.699, 0);
-    loop.rotation.z = -0.28;
-    loop.scale.x = 1.85;
-    for (const x of [-0.4, 0.4]) box(0.16, 0.21, 0.13, x, 1.7, 0.006, metal, pedestal, 0.03);
-  } else if (exhibit.kind === "spectrum") {
-    for (const [i, height] of [0.15, 0.26, 0.34, 0.53, 0.39, 0.18, 0.30, 0.16].entries()) {
-      const bar = box(0.093, height, 0.16, (i - 3.5) * 0.145, 1.34 + height / 2, 0, tint, pedestal, 0.022);
-      bar.castShadow = bar.receiveShadow = true;
-    }
-  } else if (exhibit.kind === "molecule") {
-    mount(new SphereGeometry(0.138, 18, 12), tint, 0, 1.84, 0);
-    for (const side of [-1, 1]) {
-      const bond = mount(new CylinderGeometry(0.024, 0.024, 0.35, 12), metal, side * 0.13, 1.72, 0);
-      bond.rotation.z = side * 0.8;
-      mount(new SphereGeometry(0.112, 18, 12), tint, side * 0.27, 1.61, 0);
-    }
-    box(0.19, 0.34, 0.16, 0, 1.48, 0, metal, pedestal, 0.015);
-  } else {
-    const disc = mount(new CylinderGeometry(0.241, 0.241, 0.06, 48), tint, 0, 1.58, 0.027);
-    disc.rotation.x = Math.PI / 2;
-    mount(new TorusGeometry(0.203, 0.017, 10, 48), metal, 0, 1.58, 0.067);
-    for (const sign of [-1, 1]) {
-      const ribbon = box(0.16, 0.29, 0.049, sign * 0.1, 1.876, -0.01, tint, pedestal, 0.012);
-      ribbon.rotation.z = sign * -0.41;
-    }
-  }
 }

@@ -1,5 +1,6 @@
 import { Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry } from "three";
 import { installAreaLight, installShadowLight } from "./architectural-lighting.js";
+import { buildReceptionBench } from "./seating.js";
 
 export const reception = {
   threshold: -9.15, center: -4.65, end: -18.15, halfWidth: 4.46, doorHalfWidth: 2.25,
@@ -66,19 +67,23 @@ export function buildReception({ scene, box, lamp, texture, pbr }) {
     aim: [desk.x, 0.55, desk.z], angle: 1.03, distance: 8, mapSize: 1024
   });
 
-  solid(0.92, 0.86, desk.depth, desk.x, 0.47, desk.z, walnut, 0.031);
-  solid(0.99, 0.07, 2.99, desk.x, 0.93, desk.z, stone, 0.020);
-  solid(0.96, 0.12, 2.83, desk.x, 0.14, desk.z, frame);
+  solid(0.81, 0.75, desk.depth - .14, desk.x - .035, 0.477, desk.z, walnut, 0.041);
+  solid(0.99, 0.062, 2.98, desk.x, 0.93, desk.z, stone, 0.024);
+  solid(0.75, 0.091, 2.73, desk.x - .072, 0.055, desk.z, frame, .021);
   box(0.024, 0.036, 2.73, desk.x + 0.503, 0.883, desk.z, opal, scene, 0.006);
   solid(0.035, 0.64, 2.63, desk.x + 0.471, 0.48, desk.z, walnut);
   for (let z = desk.z - 1.17; z <= desk.z + 1.19; z += 0.12) {
     box(0.032, 0.63, 0.026, desk.x + 0.496, 0.48, z, bronze, scene, 0.004);
   }
-  solid(0.21, 0.41, 0.72, desk.x - 0.18, 1.19, desk.z + 0.66, frame);
+  solid(0.22, .022, .33, desk.x - .19, .979, desk.z + .66, frame);
+  solid(0.055, .19, .155, desk.x - .19, 1.074, desk.z + .66, bronze, .012);
+  const terminal = solid(.05, .35, .62, desk.x - .22, 1.28, desk.z + .66, frame, .013);
+  terminal.rotation.z = .08;
+  solid(.016, .301, .565, desk.x - .249, 1.283, desk.z + .66, frame, .007).rotation.z = .08;
+  solid(.066, .013, .02, desk.x - .198, 1.114, desk.z + .91, bronze, .004);
   solid(0.22, 0.025, 0.18, desk.x + 0.13, 0.98, desk.z - 0.56, frame);
   solid(0.19, 0.018, 0.155, desk.x + 0.13, 0.996, desk.z - 0.56, plaster, 0.005);
-  solid(bench.width, 0.16, bench.depth, bench.x, 0.48, bench.z, upholstery, 0.045);
-  for (const z of [bench.z - 0.88, bench.z + 0.88]) solid(0.60, 0.37, 0.075, bench.x, 0.24, z, frame);
+  buildReceptionBench({ scene, box, item: bench, upholstery, timber: walnut, metal: frame });
 
   function sign(w, h, x, y, z, angle, draw) {
     box(w + 0.04, h + 0.04, 0.038, x, y, z, frame, scene, 0.009).rotation.y = angle;
