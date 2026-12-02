@@ -10,6 +10,11 @@ Mei, hotel receptionist
 https://www.innerscene.com/tools/library/3d-parts/mei-3d-person-receptionist-d36b82b9
 Adapted by resizing and compressing textures and applying a young-adult MakeHuman CC0 skin.
 The animated version uses built-in ImageGen to add subtle IU-inspired makeup and lifelike skin detail to the face albedo while preserving its UV layout.
+The revised model uses a face texture generated from a photographic appearance reference by TV10, with the texture warped and feathered into the existing UV layout.
+https://commons.wikimedia.org/wiki/File:250718_Lee_Ji-eun_(%EC%9D%B4%EC%A7%80%EC%9D%80).png
+Photo license: https://creativecommons.org/licenses/by/3.0/
+The long hair is MakeHuman long01 (CC0), adapted from the CharacterCreator export by fitting the mesh to the head and resizing and tinting the material.
+https://github.com/kblood/CharacterCreator/blob/master/LICENSE-NOTES.md
 https://download.tuxfamily.org/makehuman/assets/1.1/base/skins/textures/young_lightskinned_female_diffuse.png
 https://www.makehumancommunity.org/about/license.html
 
