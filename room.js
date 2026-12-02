@@ -3,6 +3,7 @@ const roomView = document.querySelector(".room-view");
 const monitorLinks = [...scene.querySelectorAll("[data-screen]")];
 const directory = document.querySelector(".screen-directory");
 const cameraControls = document.querySelector(".room-controls");
+const roomMenus = [...cameraControls.querySelectorAll("details")];
 const panControls = [...cameraControls.querySelectorAll("[data-pan]")];
 const surface = document.querySelector(".monitor-surface");
 const content = surface.querySelector(".screen-content");
@@ -162,19 +163,21 @@ if (typeof ResizeObserver === "function") {
   tourEntry.hidden = false;
   tourEntry.addEventListener("click", () => {
     root.classList.add("deck-tour");
-    const walk = roomView.querySelector(".enter-room");
-    (root.classList.contains("room-3d") ? walk : cameraControls.querySelector("summary")).focus({ preventScroll: true });
+    const entry = root.classList.contains("room-3d")
+      ? roomView.querySelector(".enter-room") : directory.querySelector("summary");
+    entry.focus({ preventScroll: true });
   });
   document.querySelector("[data-exit-tour]").addEventListener("click", () => {
     root.classList.remove("deck-tour");
-    for (const menu of cameraControls.querySelectorAll("details[open]")) menu.open = false;
+    for (const menu of roomMenus) menu.open = false;
+    document.dispatchEvent(new Event("portfolio-tour-exit"));
     tourEntry.focus({ preventScroll: true });
   });
   for (const link of [...monitorLinks, ...document.querySelectorAll("[data-monitor-link]")]) {
     link.addEventListener("click", (event) => {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
-      directory.open = false;
+      for (const menu of roomMenus) menu.open = false;
       if (location.hash !== link.hash) history.pushState({ roomScreen: true }, "", link.hash);
       syncMonitor();
       returnFocus = link;
@@ -238,7 +241,15 @@ if (typeof ResizeObserver === "function") {
     approachScreen();
   });
   window.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || !activeLink) return;
+    if (event.key !== "Escape") return;
+    if (!activeLink) {
+      const menu = roomMenus.find((item) => item.open);
+      if (menu) {
+        menu.open = false;
+        menu.querySelector("summary").focus({ preventScroll: true });
+      }
+      return;
+    }
     event.preventDefault();
     goBackToRoom();
   });
