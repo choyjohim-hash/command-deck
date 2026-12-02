@@ -94,7 +94,7 @@ function startExperience() {
   let flight;
   let transferring = false;
   let dirty = true;
-  const updateReceptionist = installReceptionist(receptionScene, () => { dirty = true; });
+  const receptionist = installReceptionist(receptionScene, () => { dirty = true; });
   let previousTime = 0;
   let previousWaterFrame = 0;
   let holdingFlute = false;
@@ -816,7 +816,8 @@ function startExperience() {
     }
     if (playing && !flight && (keys.size || velocity.lengthSq() || swimming)) move(elapsed, Math.min(0.25, frameSeconds));
     const poolVisible = root.classList.contains("deck-tour");
-    updateReceptionist(camera.position, poolVisible && currentRoom === "reception" && !flight, time, motion.matches);
+    const inReception = currentRoom === "reception";
+    receptionist.update(camera.position, inReception, poolVisible && inReception && !flight, time, motion.matches);
     const underwater = swimming && camera.position.y < basin.waterY;
     if (swimming) root.classList.toggle("pool-submerged", underwater);
     if (poolVisible && time - previousWaterFrame >= (swimming ? 24 : 44)
@@ -842,6 +843,7 @@ function startExperience() {
     }
     const litRoom = station ? "deck" : currentRoom;
     for (const { object, room } of localLights) object.visible = room === litRoom;
+    renderer.shadowMap.enabled = inReception ? receptionist.ready : !!architecturalRenderer;
     dirty = false;
     const renderStarted = performance.now();
     if (architecturalRenderer) architecturalRenderer.render(playing || !!flight || transferring, elapsed, currentRoom === "reception");
@@ -859,6 +861,7 @@ function startExperience() {
   });
   canvas.addEventListener("webglcontextlost", () => {
     renderer.setAnimationLoop(null);
+    receptionist.dispose();
     reflections?.dispose();
     architecturalRenderer?.dispose();
     setPlaying(false);

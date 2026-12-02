@@ -1,5 +1,5 @@
 import { CylinderGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, TorusGeometry } from "three";
-import { installAreaLight, installShadowLight } from "./architectural-lighting.js";
+import { installAreaLight } from "./architectural-lighting.js";
 import { staff } from "./receptionist.js";
 import { buildReceptionBench } from "./seating.js";
 
@@ -79,11 +79,6 @@ export function buildReception({ scene, box, lamp, texture, pbr }) {
     for (const side of [-1, 1]) box(.007, height - drop, .007, center + side * radius * .71, (height + drop) / 2, pendantZ + radius * .70, frame);
   }
   lamp(0xffe4bf, 16, center, 3.41, pendantZ, 5.7);
-  installShadowLight(scene, {
-    color: 0xffe8d2, intensity: 56, origin: [-4.8, 4.08, -14.85],
-    aim: [desk.x, 0.55, desk.z], angle: 1.03, distance: 8, mapSize: 1024
-  });
-
   solid(0.81, 0.75, desk.depth - .14, desk.x - .035, 0.477, desk.z, walnut, 0.041);
   solid(0.99, 0.062, 2.98, desk.x, 0.93, desk.z, stone, 0.024);
   solid(0.75, 0.091, 2.73, desk.x - .072, 0.055, desk.z, frame, .021);
