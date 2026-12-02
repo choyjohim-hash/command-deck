@@ -18,7 +18,7 @@ export function makeMaterialLibrary(redraw) {
     return textures.get(variant);
   }
 
-  return (name, { repeats = [1, 1], relief = 0.61, ...parameters } = {}) => {
+  return (name, { repeats = [1, 1], relief = 0.61, roughnessRange, ...parameters } = {}) => {
     const material = new MeshPhysicalMaterial({
       map: mapFor(name, "diff", repeats),
       normalMap: mapFor(name, "nor_gl", repeats),
@@ -26,20 +26,30 @@ export function makeMaterialLibrary(redraw) {
       roughnessMap: mapFor(name, "rough", repeats),
       ...parameters
     });
+    if (roughnessRange) {
+      const [minimum, maximum] = roughnessRange;
+      material.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace("#include <roughnessmap_fragment>", `
+          float roughnessFactor = mix(${minimum.toFixed(3)}, ${maximum.toFixed(3)},
+            texture2D(roughnessMap, vRoughnessMapUv).g);
+        `);
+      };
+      material.customProgramCacheKey = () => `scanned-roughness:${minimum},${maximum}`;
+    }
     return material;
   };
 }
 
 export function architecturalGlass({ roughness = 0.11 } = {}) {
   const pane = new MeshPhysicalMaterial({
-    color: 0x55746a, roughness, ior: 1.5, envMapIntensity: 0.8,
-    transparent: true, opacity: 0.025, depthWrite: false, forceSinglePass: true
+    color: 0xdbe8e5, roughness, ior: 1.5, envMapIntensity: 0.8,
+    transparent: true, opacity: 0.018, depthWrite: false, forceSinglePass: true
   });
   pane.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace("#include <opaque_fragment>", `
       float grazing = 1.0 - clamp(dot(normal, geometryViewDir), 0.0, 1.0);
-      diffuseColor.a = opacity + 0.17 * pow(grazing, 5.0);
-      outgoingLight = totalDiffuse * 0.3 + totalSpecular * 2.2;
+      diffuseColor.a = opacity + 0.27 * pow(grazing, 5.0);
+      outgoingLight = totalDiffuse * 0.09 + totalSpecular * 2.0;
       #include <opaque_fragment>
     `);
   };

@@ -6,12 +6,13 @@ import { installFurniture } from "./furniture-assets.js";
 
 export const chairFootprints = [0.12, -4.36].map((z) => ({ x: 4.13, z, width: 0.87, depth: 0.94 }));
 
-export function buildOperatorDesk({ scene, box, texture, desk, steel, rib, rubber, redraw }) {
+export function buildOperatorDesk({ scene, box, texture, desk, steel, rib, rubber, pbr, redraw }) {
   const console = new Group();
   console.position.set(desk.x, 0, desk.z);
   console.rotation.y = -Math.PI / 2;
   scene.add(console);
-  const laminate = new MeshStandardMaterial({ color: 0x535651, roughness: 0.37, metalness: 0.47 });
+  const laminate = new MeshStandardMaterial({ color: 0x535651, roughness: 0.49 });
+  const wristRest = pbr("leather", { color: 0x62605e, relief: 0.32, repeats: [2, 1], roughnessRange: [0.46, 0.82] });
   const front = desk.width / 2;
   const section = new Shape();
   section.moveTo(-front, 0.978);
@@ -22,7 +23,7 @@ export function buildOperatorDesk({ scene, box, texture, desk, steel, rib, rubbe
   section.closePath();
   const workSurface = steel.clone();
   workSurface.color.setHex(0x8e8981);
-  workSurface.roughness = 0.51;
+  workSurface.roughness = 0.38;
   const topMesh = new Mesh(new ExtrudeGeometry(section, {
     depth: desk.depth - 0.02, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 3,
     curveSegments: 14
@@ -56,6 +57,7 @@ export function buildOperatorDesk({ scene, box, texture, desk, steel, rib, rubbe
   }
   for (const [offset, count] of [[-4.35, 6], [-2.63, 7], [-0.88, 6], [0.83, 6]]) {
     box(0.79, 0.036, 0.45, offset, 1.082, 0.28, rubber, console, 0.015);
+    box(0.73, 0.022, 0.084, offset, 1.11, 0.472, wristRest, console, 0.010);
     for (let i = 0; i < count; i += 1) {
       const key = new Mesh(new CylinderGeometry(0.027, 0.033, 0.029, 12), i % 3 ? steel : laminate);
       key.position.set(offset + (i % 4 - 1.5) * 0.145, 1.113, 0.24 + Math.floor(i / 4) * 0.13);

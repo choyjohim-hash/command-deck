@@ -29,12 +29,14 @@ export function buildTrophyRoom({ scene, box, lamp, texture, pbr, interactables 
   const body = (color, roughness = 0.63, metalness = 0.18) => new MeshStandardMaterial({ color, roughness, metalness });
   const shell = pbr("concrete", { color: 0x52555a, roughness: 0.92, relief: 0.32, repeats: [2.4, 1.9] });
   const fabric = pbr("wool", {
-    color: 0x53647a, roughness: 1, relief: 0.70, repeats: [12, 15], sheen: 0.37, sheenRoughness: 0.88
+    color: 0x53647a, roughnessRange: [0.80, 0.99], relief: 0.46, repeats: [12, 15], sheen: 0.31, sheenRoughness: 0.88
   });
   const slate = pbr("concrete", {
-    color: 0x6f7780, roughness: 0.86, relief: 0.58, repeats: [3.8, 4.1], clearcoat: 0.07
+    color: 0x828992, roughnessRange: [0.64, 0.90], relief: 0.36, repeats: [3.8, 4.1], clearcoat: 0.07
   });
-  const veneer = pbr("walnut", { color: 0x635a50, roughness: 0.84, relief: 0.46 });
+  const veneer = pbr("walnut", {
+    color: 0xa18367, roughnessRange: [0.40, 0.70], relief: 0.27, clearcoat: 0.17, clearcoatRoughness: 0.39
+  });
   const frame = body(0xc5a677, 0.34, 0.76);
   const glow = new MeshBasicMaterial({ color: 0xffd599, toneMapped: false });
   const cyan = new MeshBasicMaterial({ color: 0xa0c4cc, toneMapped: false });

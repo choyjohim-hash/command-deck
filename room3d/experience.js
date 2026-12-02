@@ -76,7 +76,8 @@ function startExperience() {
   let holdingFlute = false;
   let currentRoom;
   let swimming = false;
-  let swimTargetY = poolLadder.water.y;
+  const swimDepth = { from: poolLadder.water.y, to: poolLadder.water.y, progress: 1 };
+  let swimPhase = 0;
   const poolAudio = createPoolAudio();
   const keys = new Set();
   const movementKeys = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
@@ -348,7 +349,9 @@ function startExperience() {
 
   function setSwimming(enabled) {
     swimming = enabled;
-    swimTargetY = poolLadder.water.y;
+    swimDepth.from = swimDepth.to = poolLadder.water.y;
+    swimDepth.progress = 1;
+    swimPhase = 0;
     root.classList.toggle("pool-swimming", enabled);
     root.classList.toggle("pool-submerged", enabled && camera.position.y < basin.waterY);
     if (!enabled) poolAudio.update(false, false);
@@ -481,7 +484,11 @@ function startExperience() {
       enter.focus();
     } else if (swimming && (event.code === "Space" || event.code === "KeyC")) {
       event.preventDefault();
-      swimTargetY = event.code === "KeyC" ? -0.74 : poolLadder.water.y;
+      const depth = event.code === "KeyC" ? -0.74 : poolLadder.water.y;
+      if (flight || depth === swimDepth.to) return;
+      swimDepth.from = camera.position.y;
+      swimDepth.to = depth;
+      swimDepth.progress = 0;
     } else if (movementKeys.has(event.code)) {
       event.preventDefault();
       keys.add(event.code);
@@ -632,11 +639,21 @@ function startExperience() {
     });
   }
 
-  function isChangingDepth() {
-    return swimming && Math.abs(camera.position.y - swimTargetY) > 0.003;
+  function moveSwimDepth(seconds, depthSeconds) {
+    const ascending = swimDepth.to > swimDepth.from;
+    swimDepth.progress = motion.matches ? 1 : Math.min(1, swimDepth.progress + depthSeconds / (ascending ? 1.03 : 1.24));
+    const progress = swimDepth.progress;
+    const ease = progress * progress * (3 - 2 * progress);
+    const center = swimDepth.from + (swimDepth.to - swimDepth.from) * ease;
+    // Fade the bob when beginning a depth change so reversing remains smooth.
+    const stroke = Math.min(1, velocity.length() / 1.8);
+    swimPhase += seconds * (3.2 + stroke * 2.1);
+    const amplitude = (center < basin.waterY ? 0.012 : 0.025) + stroke * 0.024;
+    const bob = motion.matches ? 0 : Math.sin(swimPhase) * amplitude * ease;
+    camera.position.y = center + bob;
   }
 
-  function move(seconds) {
+  function move(seconds, depthSeconds) {
     const forward = Number(keys.has("KeyW") || keys.has("ArrowUp")) - Number(keys.has("KeyS") || keys.has("ArrowDown"));
     const side = Number(keys.has("KeyD") || keys.has("ArrowRight")) - Number(keys.has("KeyA") || keys.has("ArrowLeft"));
     const speed = (swimming ? 1.8 : 3.35) / Math.max(1, Math.hypot(forward, side));
@@ -645,7 +662,7 @@ function startExperience() {
     const blend = motion.matches ? 1 : 1 - Math.exp(-seconds * 16);
     velocity.x += (targetX - velocity.x) * blend;
     velocity.y += (targetZ - velocity.y) * blend;
-    if (!forward && !side && !isChangingDepth() && velocity.lengthSq() < 0.0025) {
+    if (!forward && !side && !swimming && velocity.lengthSq() < 0.0025) {
       velocity.set(0, 0);
       return;
     }
@@ -654,8 +671,7 @@ function startExperience() {
     if (swimming) {
       camera.position.x = clamp(x, basin.x - basin.width / 2 + 0.24, basin.x + basin.width / 2 - 0.24);
       camera.position.z = clamp(z, basin.z - basin.depth / 2 + 0.24, basin.z + basin.depth / 2 - 0.24);
-      const depthBlend = motion.matches ? 1 : 1 - Math.exp(-seconds * 4.1);
-      camera.position.y += (swimTargetY - camera.position.y) * depthBlend;
+      moveSwimDepth(seconds, depthSeconds);
     } else {
       if (isWalkable(x, camera.position.z)) camera.position.x = x;
       if (isWalkable(camera.position.x, z)) camera.position.z = z;
@@ -690,7 +706,8 @@ function startExperience() {
   destinations.hidden = false;
   updateRoomLabel();
   renderer.setAnimationLoop((time) => {
-    const elapsed = Math.min(0.05, (time - (previousTime || time)) / 1000);
+    const frameSeconds = (time - (previousTime || time)) / 1000;
+    const elapsed = Math.min(0.05, frameSeconds);
     previousTime = time;
     if (flight) animateFlight(time);
     for (const door of doorsByLocation) {
@@ -707,13 +724,13 @@ function startExperience() {
       lid.rotation.x += clamp(lidTarget - lid.rotation.x, -step, step);
       dirty = true;
     }
-    if (playing && !flight && (keys.size || velocity.lengthSq() || isChangingDepth())) move(elapsed);
+    if (playing && !flight && (keys.size || velocity.lengthSq() || swimming)) move(elapsed, Math.min(0.25, frameSeconds));
     const poolVisible = root.classList.contains("deck-tour");
     const underwater = swimming && camera.position.y < basin.waterY;
     if (swimming) root.classList.toggle("pool-submerged", underwater);
-    if (poolVisible && time - previousWaterFrame >= 44
+    if (poolVisible && time - previousWaterFrame >= (swimming ? 24 : 44)
       && (currentRoom === "pool" || flight?.route?.doors.some((door) => door.id === "pool"))) {
-      const stroke = updatePool(time / 1000, swimming ? camera.position : undefined, motion.matches);
+      const stroke = updatePool(time / 1000, swimming ? camera.position : undefined, motion.matches, yaw);
       poolAudio.update(swimming && !document.hidden, underwater, stroke);
       previousWaterFrame = time;
       if (!motion.matches) dirty = true;

@@ -177,10 +177,10 @@ export function createRoom(onMaterialLoad) {
   const pbr = makeMaterialLibrary(onMaterialLoad);
   const material = (color, map, roughness, metalness, bumpScale) =>
     new MeshStandardMaterial({ color, map, bumpMap: map, bumpScale, roughness, metalness });
-  const shell = material(0xc0c6cf, gunmetal, 0.74, 0.18, 0.013);
-  const panels = material(0xd6d8df, coated, 0.73, 0.18, 0.015);
+  const shell = material(0xc0c6cf, gunmetal, 0.77, 0.22, 0.006);
+  const panels = material(0xd6d8df, coated, 0.68, 0.14, 0.007);
   const rib = material(0x7b8595, gunmetal, 0.57, 0.39, 0.014);
-  const steel = material(0xd7dce3, brushed, 0.47, 0.44, 0.014);
+  const steel = material(0xd7dce3, brushed, 0.38, 0.76, 0.004);
   const rubber = material(0x545a63, coated, 0.95, 0.08, 0.009);
   const cyan = new MeshBasicMaterial({ color: 0x79c4d5 });
   const gold = new MeshBasicMaterial({ color: 0xe3ad70 });
@@ -265,14 +265,14 @@ export function createRoom(onMaterialLoad) {
     angle: Math.PI / 3.3, distance: 12, mapSize: 2048
   });
   const floorMaterial = pbr("concrete", {
-    color: 0xbcb7ab, relief: 0.48, repeats: [6.8, 8.1], roughness: 0.84,
-    clearcoat: 0.28, clearcoatRoughness: 0.33, specularIntensity: 0.71
+    color: 0xc5beb0, relief: 0.31, repeats: [3.7, 4.4], roughnessRange: [0.44, 0.78],
+    clearcoat: 0.15, clearcoatRoughness: 0.41, specularIntensity: 0.76
   });
   const floor = new Mesh(new PlaneGeometry(15.8, 19), floorMaterial);
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   scene.add(floor);
-  const joint = new MeshStandardMaterial({ color: 0x43423f, roughness: 0.9 });
+  const joint = new MeshStandardMaterial({ color: 0x59554e, roughness: 0.9 });
   for (let x = -6.72; x < 7.6; x += 2.24) box(0.013, 0.002, 18.4, x, 0.0004, 0, joint);
   for (let z = -7.5; z < 9; z += 2.5) box(15.56, 0.002, 0.013, 0, 0.0004, z, joint);
   box(15.8, 0.18, 18.6, 0, 4.89, 0, shell);
@@ -401,7 +401,7 @@ export function createRoom(onMaterialLoad) {
   const { display: overview, updateOverview } = buildCommandDeck({ scene, box, texture, lamp, steel, black, pbr });
   interactables.push(overview);
 
-  interactables.push(buildOperatorDesk({ scene, box, texture, desk: workbench, steel, rib, rubber, redraw: onMaterialLoad }));
+  interactables.push(buildOperatorDesk({ scene, box, texture, desk: workbench, steel, rib, rubber, pbr, redraw: onMaterialLoad }));
   interactables.push(buildPlantModel({ scene, box, location: modelStand, steel, rib, black }));
 
   for (const station of stations) {

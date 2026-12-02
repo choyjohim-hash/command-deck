@@ -1,5 +1,5 @@
 import {
-  CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial,
+  BoxGeometry, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
   PlaneGeometry, TorusGeometry
 } from "three";
 import { installAreaLight, installShadowLight } from "./architectural-lighting.js";
@@ -22,7 +22,7 @@ export function buildListeningRoom({ scene, box, lamp, texture, photograph, pbr,
   const plum = pbr("concrete", { color: 0x533c49, roughness: 1, relief: 0.4, repeats: [2.4, 1.6] });
   const charcoal = surface(0x21192b);
   const textile = (color, repeats) => pbr("wool", {
-    color, repeats, relief: 0.68, roughness: 1, sheen: 0.4, sheenRoughness: 0.83
+    color, repeats, relief: 0.53, roughnessRange: [0.71, 0.98], sheen: 0.31, sheenRoughness: 0.83
   });
   const violet = textile(0x8b668f, [4, 5]);
   const linen = textile(0xd3a2ad, [1.5, 1.5]);
@@ -33,11 +33,26 @@ export function buildListeningRoom({ scene, box, lamp, texture, photograph, pbr,
   const warmGlow = new MeshBasicMaterial({ color: 0xffca92, toneMapped: false });
   const wood = pbr("walnut", { color: 0xa49280, roughness: 0.77, relief: 0.48 });
   const floorWood = pbr("walnut", {
-    repeats: [5.2, 6.8], color: 0xad9a87, roughness: 0.82, clearcoat: 0.19, clearcoatRoughness: 0.39
+    repeats: [4.9, 3.7], color: 0xc1a68a, relief: 0.31, roughnessRange: [0.46, 0.76],
+    clearcoat: 0.21, clearcoatRoughness: 0.36
   });
   const floor = box(11.98, 0.18, 9.03, 0, -0.094, 13.66, floorWood);
   floor.receiveShadow = true;
-  for (let x = -5.7; x < 5.9; x += 0.38) box(0.018, 0.003, 8.79, x, 0, 13.69, charcoal);
+  const groove = surface(0x453328);
+  const joints = [];
+  for (let i = 0; i < 31; i += 1) {
+    const x = -5.7 + i * 0.38;
+    joints.push([x, 13.69, 0.004, 8.79]);
+    for (let z = 9.9 + (i % 3) * 0.64; z < 17.95; z += 2.1) {
+      joints.push([x - 0.19, z, 0.38, 0.004]);
+    }
+  }
+  const seamMesh = new InstancedMesh(new BoxGeometry(1, 0.002, 1), groove, joints.length);
+  const jointMatrix = new Matrix4();
+  joints.forEach(([x, z, width, depth], index) => {
+    seamMesh.setMatrixAt(index, jointMatrix.makeScale(width, 1, depth).setPosition(x, 0, z));
+  });
+  scene.add(seamMesh);
   box(12, 4.65, 0.24, 0, 2.325, 18.32, plum);
   box(12, 0.15, 9.05, 0, 4.63, 13.69, lacquer);
   for (const direction of [-1, 1]) {

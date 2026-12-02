@@ -1,4 +1,5 @@
 import { CatmullRomCurve3, DoubleSide, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, TubeGeometry, Vector3, Vector4 } from "three";
+import { makePoolParticles } from "./pool-particles.js";
 
 export const poolTerrace = {
   threshold: -7.75, center: 5.7, end: -20.25, minZ: 0.6, maxZ: 9.0, doorHalfWidth: 2.25,
@@ -18,8 +19,8 @@ const loungers = [-16.44, -13.45].map((x) => ({ x, z: 7.66, width: 2.02, depth: 
 export const terraceObstacles = [basin, ...loungers];
 
 export function buildPoolTerrace({ scene, box, lamp, pbr, texture, interactables }) {
-  const stone = pbr("concrete", { color: 0x9f9a89, roughness: 0.86, relief: 0.40, repeats: [3, 2] });
-  const coping = new MeshStandardMaterial({ color: 0xacaa9d, roughness: 0.72 });
+  const stone = pbr("concrete", { color: 0x9f9a89, roughnessRange: [0.71, 0.96], relief: 0.43, repeats: [3, 2] });
+  const coping = pbr("concrete", { color: 0xd7cbb6, roughnessRange: [0.49, 0.76], relief: 0.26, repeats: [2, 2] });
   const tile = new MeshStandardMaterial({ color: 0x286671, roughness: 0.35, emissive: 0x17637a, emissiveIntensity: 0.22 });
   const metal = new MeshStandardMaterial({ color: 0x364149, metalness: 0.48, roughness: 0.42 });
   const cloth = pbr("wool", { color: 0x877d69, roughness: 0.9, relief: 0.3, repeats: [2, 1] });
@@ -144,6 +145,7 @@ export function buildPoolTerrace({ scene, box, lamp, pbr, texture, interactables
   surface.rotation.x = -Math.PI / 2;
   surface.position.set(x, basin.waterY, z);
   scene.add(surface);
+  const updateParticles = makePoolParticles(scene, basin);
 
   const ladder = new MeshStandardMaterial({ color: 0xa3bac3, metalness: 0.8, roughness: 0.26 });
   for (const offset of [-0.24, 0.24]) {
@@ -189,18 +191,21 @@ export function buildPoolTerrace({ scene, box, lamp, pbr, texture, interactables
   skyline.rotation.y = Math.PI / 2;
   scene.add(skyline);
 
-  return (seconds, swimmer, reducedMotion) => {
+  return (seconds, swimmer, reducedMotion, yaw) => {
     if (reducedMotion) {
       for (const wave of waves) wave.w = 0;
     } else {
       clock.value = seconds;
     }
     if (!swimmer) {
+      updateParticles(seconds);
       lastStroke = undefined;
       wasUnderwater = false;
       return 0;
     }
-    const underwater = swimmer.y < basin.waterY;
+    const underwater = swimmer.y < basin.waterY + (wasUnderwater ? 0.024 : -0.024);
+    const surfaced = wasUnderwater && !underwater;
+    updateParticles(seconds, reducedMotion ? undefined : swimmer, yaw, surfaced);
     const moved = lastStroke && Math.hypot(swimmer.x - lastStroke.x, swimmer.z - lastStroke.z) >= 0.55;
     const strength = !lastStroke || wasUnderwater !== underwater ? 1 : moved ? (underwater ? 0.17 : 0.58) : 0;
     wasUnderwater = underwater;
