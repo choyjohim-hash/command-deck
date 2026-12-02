@@ -1,0 +1,117 @@
+import { Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry } from "three";
+import { installShadowLight } from "./architectural-lighting.js";
+
+export const reception = {
+  threshold: -9.15, center: -4.65, end: -18.15, halfWidth: 4.46, doorHalfWidth: 2.25,
+  entry: { x: -4.65, y: 1.72, z: -15.70, yaw: Math.PI }
+};
+
+const desk = { x: -7.39, z: -13.12, width: 1.02, depth: 2.90 };
+const bench = { x: -1.20, z: -13.95, width: 0.76, depth: 2.40 };
+export const receptionFurniture = [desk, bench];
+
+export function buildReception({ scene, box, lamp, texture, pbr }) {
+  const { threshold, end, center, halfWidth } = reception;
+  const midpoint = (threshold + end) / 2;
+  const depth = threshold - end;
+  const width = halfWidth * 2;
+  const height = 4.32;
+  const stone = pbr("concrete", {
+    color: 0xc0b8a5, repeats: [2.75, 2.55], relief: 0.26, roughnessRange: [0.50, 0.74]
+  });
+  const plaster = pbr("concrete", {
+    color: 0xb2b3ac, repeats: [1.55, 1.11], relief: 0.25, roughnessRange: [0.73, 0.90]
+  });
+  const walnut = pbr("walnut", {
+    color: 0xbfa386, relief: 0.29, roughnessRange: [0.47, 0.73]
+  });
+  const upholstery = pbr("leather", {
+    color: 0x8e8072, relief: 0.25, roughnessRange: [0.52, 0.80]
+  });
+  const frame = new MeshStandardMaterial({ color: 0x252a2c, roughness: 0.55, metalness: 0.46 });
+  const bronze = new MeshStandardMaterial({ color: 0xa47b57, roughness: 0.44, metalness: 0.64 });
+  const opal = new MeshBasicMaterial({ color: 0xffe1b5, toneMapped: false });
+  const solid = (w, h, d, x, y, z, material, edge = 0.014) => {
+    const mesh = box(w, h, d, x, y, z, material, scene, edge);
+    mesh.receiveShadow = mesh.castShadow = true;
+    return mesh;
+  };
+
+  box(width, 0.12, depth, center, -0.06, midpoint, stone).receiveShadow = true;
+  for (let x = center - 3.7; x < center + 4; x += 1.47) box(0.008, 0.002, depth, x, 0.001, midpoint, frame);
+  for (let z = end + 0.92; z < threshold; z += 1.52) box(width, 0.002, 0.008, center, 0.001, z, frame);
+  for (const side of [-1, 1]) {
+    const x = center + side * halfWidth;
+    box(0.18, height, depth, x, height / 2, midpoint, plaster).receiveShadow = true;
+    box(0.12, 0.13, depth, x - side * 0.12, 0.065, midpoint, frame);
+    for (let z = -16.88; z < -10.47; z += 0.31) {
+      if (side > 0 && z > -13.5) continue;
+      box(0.096, 3.82, 0.069, x - side * 0.15, 2.10, z, walnut, scene, 0.009);
+    }
+  }
+  box(width, 0.12, depth, center, height, midpoint, plaster);
+  box(width, height, 0.18, center, height / 2, end, plaster).receiveShadow = true;
+  for (const [x, w] of [[center - 3.50, 1.88], [center + 3.50, 1.88]]) {
+    box(w, height, 0.18, x, height / 2, threshold - 0.15, plaster).receiveShadow = true;
+  }
+  for (const x of [center - 2.12, center + 2.12]) {
+    box(0.16, 0.036, 7.65, x, height - 0.09, midpoint, frame, scene, 0.007);
+    box(0.067, 0.013, 7.53, x, height - 0.113, midpoint, opal, scene, 0.005);
+  }
+  for (const z of [-16.45, -11.37]) lamp(0xffdbb4, 36, center - 0.7, 3.72, z, 7.6);
+  installShadowLight(scene, {
+    color: 0xffe4c5, intensity: 73, origin: [-4.8, 4.08, -14.85],
+    aim: [desk.x, 0.55, desk.z], angle: 1.03, distance: 8, mapSize: 1024
+  });
+
+  solid(0.92, 0.86, desk.depth, desk.x, 0.47, desk.z, walnut, 0.031);
+  solid(0.99, 0.07, 2.99, desk.x, 0.93, desk.z, stone, 0.020);
+  solid(0.96, 0.12, 2.83, desk.x, 0.14, desk.z, frame);
+  box(0.024, 0.036, 2.73, desk.x + 0.503, 0.883, desk.z, opal, scene, 0.006);
+  solid(0.035, 0.64, 2.63, desk.x + 0.471, 0.48, desk.z, walnut);
+  for (let z = desk.z - 1.17; z <= desk.z + 1.19; z += 0.12) {
+    box(0.032, 0.63, 0.026, desk.x + 0.496, 0.48, z, bronze, scene, 0.004);
+  }
+  solid(0.21, 0.41, 0.72, desk.x - 0.18, 1.19, desk.z + 0.66, frame);
+  solid(0.22, 0.025, 0.18, desk.x + 0.13, 0.98, desk.z - 0.56, frame);
+  solid(0.19, 0.018, 0.155, desk.x + 0.13, 0.996, desk.z - 0.56, plaster, 0.005);
+  solid(bench.width, 0.16, bench.depth, bench.x, 0.48, bench.z, upholstery, 0.045);
+  for (const z of [bench.z - 0.88, bench.z + 0.88]) solid(0.60, 0.37, 0.075, bench.x, 0.24, z, frame);
+
+  function sign(w, h, x, y, z, angle, draw) {
+    box(w + 0.04, h + 0.04, 0.038, x, y, z, frame, scene, 0.009).rotation.y = angle;
+    const screen = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({
+      map: texture(940, Math.round(940 * h / w), draw), toneMapped: false
+    }));
+    screen.rotation.y = angle;
+    screen.position.set(x + Math.sin(angle) * 0.024, y, z + Math.cos(angle) * 0.024);
+    scene.add(screen);
+  }
+  sign(3.65, 0.55, center, 3.66, threshold - 0.26, Math.PI, (ctx, w, h) => {
+    ctx.fillStyle = "#222a2b";
+    ctx.fillRect(0, 0, w, h);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#e8d9bf";
+    ctx.font = "600 64px sans-serif";
+    ctx.fillText("COMMAND DECK", w / 2, h / 2);
+  });
+  sign(1.54, 1.98, center + 3.42, 1.72, threshold - 0.26, Math.PI, (ctx, w, h) => {
+    ctx.fillStyle = "#252c2c";
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#dfc8a6";
+    ctx.font = "500 67px sans-serif";
+    ctx.fillText("RECEPTION", 68, 144);
+    ctx.fillStyle = "#a39d8c";
+    ctx.fillRect(68, 208, w - 136, 3);
+    ctx.fillStyle = "#f2eee4";
+    ctx.font = "500 56px sans-serif";
+    ctx.fillText("Command deck  ↑", 68, 341);
+    ctx.font = "42px sans-serif";
+    ctx.fillStyle = "#d2d5d0";
+    ctx.fillText("Via the command deck", 68, 495);
+    for (const [index, label] of ["Music lounge", "Trophy room", "Pool terrace"].entries()) {
+      ctx.fillText(label, 68, 633 + index * 123);
+    }
+  });
+}

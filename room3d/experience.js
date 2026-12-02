@@ -1,7 +1,7 @@
 import { ACESFilmicToneMapping, CurvePath, Euler, LineCurve3, PCFShadowMap, PerspectiveCamera, PointLight, PMREMGenerator, Quaternion, Raycaster, Vector2, Vector3, WebGLRenderer } from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { RectAreaLightUniformsLib } from "three/addons/lights/RectAreaLightUniformsLib.js";
-import { bounds, createRoom, deskPanel, obstacles, spawn } from "./space.js";
+import { createRoom, deskPanel, obstacles, spawn } from "./space.js";
 import { listeningRoom, loungeFurniture } from "./listening-room.js";
 import { trophyRoom, trophyFurniture } from "./trophy-room.js";
 import { basin, poolLadder, poolTerrace, terraceObstacles } from "./pool-terrace.js";
@@ -9,6 +9,7 @@ import { createPoolAudio } from "./pool-audio.js";
 import { findWalkPath } from "./walk-path.js";
 import { connectFluteKeys } from "./flute-voice.js";
 import { makeArchitecturalRenderer } from "./render-quality.js";
+import { reception, receptionFurniture } from "./reception.js";
 
 function startExperience() {
   const canvas = document.querySelector(".room-canvas");
@@ -33,6 +34,7 @@ function startExperience() {
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   const { scene, interactables, drawers, updateTank, updatePool, doors, flute, lid } = createRoom(() => { dirty = true; });
   const doorsByLocation = [
+    { id: "reception", geometry: doors.reception, threshold: reception.threshold, axis: "z", across: "x", center: reception.center, room: reception },
     { id: "lounge", geometry: doors.lounge, threshold: listeningRoom.threshold, axis: "z", across: "x", center: 0, room: listeningRoom },
     { id: "trophy", geometry: doors.trophy, threshold: trophyRoom.threshold, axis: "x", across: "z", center: trophyRoom.center, room: trophyRoom },
     { id: "pool", geometry: doors.pool, threshold: poolTerrace.threshold, axis: "x", across: "z", center: poolTerrace.center, room: poolTerrace }
@@ -40,7 +42,8 @@ function startExperience() {
   for (const door of doorsByLocation) Object.assign(door, { open: false, progress: 0 });
   const doorFor = (id) => doorsByLocation.find((door) => door.id === id);
   const camera = new PerspectiveCamera(56, 1, 0.055, 75);
-  camera.position.set(spawn.x, spawn.y, spawn.z);
+  const tourEntry = reception.entry;
+  camera.position.set(tourEntry.x, tourEntry.y, tourEntry.z);
   camera.rotation.order = "YXZ";
   scene.add(camera);
   const heldFlute = flute.clone();
@@ -60,7 +63,7 @@ function startExperience() {
   const reflections = makeReflections(renderer, scene);
   const architecturalRenderer = makeArchitecturalRenderer(renderer, scene, camera);
 
-  let yaw = spawn.yaw;
+  let yaw = tourEntry.yaw;
   let pitch = 0.035;
   let playing = false;
   let used = false;
@@ -201,13 +204,15 @@ function startExperience() {
       if (object.userData.door) return distance <= 4.2;
       if (object.userData.drawer && distance > 7.5) return false;
       if (object.userData.flute && distance > 8.4) return false;
-      return doorsByLocation.every(({ threshold, axis, across, center, geometry }) => {
+      const targetRoom = roomAt(point.x, point.z);
+      return doorsByLocation.every(({ id, threshold, axis, across, center, geometry }) => {
+        if (targetRoom === currentRoom || (id !== targetRoom && id !== currentRoom)) return true;
         const viewerSide = camera.position[axis] - threshold;
         const objectSide = point[axis] - threshold;
         if (viewerSide * objectSide >= 0) return true;
         const fraction = viewerSide / (viewerSide - objectSide);
         const crossing = camera.position[across] + (point[across] - camera.position[across]) * fraction;
-        return (axis === "z" && crossing > trophyRoom.threshold) || geometry.allowsPassage(crossing - center);
+        return geometry.allowsPassage(crossing - center);
       });
     })?.object;
   }
@@ -551,6 +556,7 @@ function startExperience() {
   }
 
   function roomAt(x, z) {
+    if (z < reception.threshold) return "reception";
     if (x < poolTerrace.threshold) return "pool";
     if (x > trophyRoom.threshold) return "trophy";
     return z > listeningRoom.threshold ? "lounge" : "deck";
@@ -559,13 +565,13 @@ function startExperience() {
   function isWalkable(x, z, routeDoors = []) {
     const position = { x, z };
     const roomId = roomAt(x, z);
-    const furniture = { trophy: trophyFurniture, lounge: loungeFurniture, pool: terraceObstacles, deck: obstacles }[roomId];
+    const furniture = { reception: receptionFurniture, trophy: trophyFurniture, lounge: loungeFurniture, pool: terraceObstacles, deck: obstacles }[roomId];
     const occupied = furniture.some((item) => Math.abs(x - item.x) < item.width / 2 + 0.32
       && Math.abs(z - item.z) < item.depth / 2 + 0.32);
     if (occupied) return false;
     for (const door of doorsByLocation) {
       const { threshold, axis, across, center, geometry, room } = door;
-      if (roomId === "trophy" && axis === "z") continue;
+      if (roomId !== "deck" && roomId !== door.id) continue;
       if (Math.abs(position[axis] - threshold) >= 0.43) continue;
       const offset = position[across] - center;
       if (Math.abs(offset) >= room.doorHalfWidth - 0.12 || (!routeDoors.includes(door) && !geometry.allowsPassage(offset))) return false;
@@ -573,7 +579,8 @@ function startExperience() {
     if (roomId === "trophy") return x < trophyRoom.end - 0.4 && Math.abs(z - trophyRoom.center) < trophyRoom.halfWidth - 0.36;
     if (roomId === "lounge") return z < listeningRoom.end - 0.4 && Math.abs(x) < listeningRoom.halfWidth - 0.36;
     if (roomId === "pool") return x > poolTerrace.end + 0.37 && z > poolTerrace.minZ + 0.36 && z < poolTerrace.maxZ - 0.36;
-    return z > -bounds.z + 0.36;
+    if (roomId === "reception") return z > reception.end + 0.36 && Math.abs(x - reception.center) < reception.halfWidth - 0.36;
+    return true;
   }
 
   function updateRoomLabel() {
@@ -581,6 +588,7 @@ function startExperience() {
     if (room !== currentRoom) {
       currentRoom = room;
       const guides = {
+        reception: "Walk up to the door or choose a room below.",
         deck: "Click a monitor or a console control.",
         lounge: "Pick up the flute or use the soundtrack panel.",
         trophy: "Click a display case to open its exhibit.",
@@ -620,9 +628,9 @@ function startExperience() {
   for (const button of doorButtons) button.addEventListener("click", () => toggleDoor(doorFor(button.dataset.doorToggle)));
   document.addEventListener("portfolio-tour-exit", () => {
     if (swimming) setSwimming(false);
-    yaw = spawn.yaw;
+    yaw = tourEntry.yaw;
     pitch = 0.035;
-    camera.position.set(spawn.x, spawn.y, spawn.z);
+    camera.position.set(tourEntry.x, tourEntry.y, tourEntry.z);
     updateRoomLabel();
     highlight();
     dirty = true;
@@ -640,7 +648,7 @@ function startExperience() {
       if (!path) return;
       for (const menu of roomMenus) menu.open = false;
       for (const routeDoor of routeDoors) setDoorOpen(routeDoor, true);
-      const viewYaw = { trophy: -Math.PI / 2, lounge: Math.PI, pool: Math.PI / 2, deck: spawn.yaw }[room];
+      const viewYaw = { reception: tourEntry.yaw, trophy: -Math.PI / 2, lounge: Math.PI, pool: Math.PI / 2, deck: spawn.yaw }[room];
       const rotation = new Quaternion().setFromEuler(heading.set(0.03, viewYaw, 0));
       const length = path.getLength();
       flyTo({ position: destination, rotation }, Math.max(1150, length * 220), () => {

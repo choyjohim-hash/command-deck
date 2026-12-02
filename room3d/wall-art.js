@@ -14,7 +14,7 @@ export const wallPanels = [
   { art: "performance", x: -5.68, z: 11.18, angle: Math.PI / 2, scale: 0.88 },
   { art: "acoustics", x: -7.14, z: -0.88, angle: Math.PI / 2, scale: 0.82 },
   { art: "controls", x: -7.14, z: -4.22, angle: Math.PI / 2, scale: 0.82 },
-  { art: "security", x: -4.31, z: -8.98, angle: 0, scale: 0.82 },
+  { art: "security", x: -7.13, z: -7.27, angle: Math.PI / 2, scale: 0.79 },
   { art: "capture", x: -4.5, z: 8.94, angle: Math.PI },
   { art: "agents", x: -6.83, z: 8.94, angle: Math.PI, scale: 0.47 },
   { art: "identity", x: 4.5, z: 8.94, angle: Math.PI }

@@ -18,8 +18,8 @@ import { buildOperatorDesk, buildPlantModel, chairFootprints } from "./deck-furn
 import { makeMaterialLibrary, monitorGlass } from "./architectural-materials.js";
 import { installAreaLight, installShadowLight } from "./architectural-lighting.js";
 import { buildPlantExterior } from "./plant-exterior.js";
+import { buildReception, reception } from "./reception.js";
 
-export const bounds = { x: 7.65, z: 9 };
 export const plantWindow = { width: 11.42, height: 3.3, x: 7.30, y: 2.62, z: -3.11 };
 export const spawn = { x: 1.85, y: 1.72, z: 6.50, yaw: -0.43 };
 const workbench = { x: 5.62, z: -2.75, width: 1.65, depth: 11.22 };
@@ -269,15 +269,22 @@ export function createRoom(onMaterialLoad) {
     color: 0xc5beb0, relief: 0.31, repeats: [3.7, 4.4], roughnessRange: [0.44, 0.78],
     clearcoat: 0.15, clearcoatRoughness: 0.41, specularIntensity: 0.76
   });
-  const floor = new Mesh(new PlaneGeometry(15.8, 19), floorMaterial);
+  const floor = new Mesh(new PlaneGeometry(15.8, 18.65), floorMaterial);
   floor.rotation.x = -Math.PI / 2;
+  floor.position.z = 0.175;
   floor.receiveShadow = true;
   scene.add(floor);
   const joint = new MeshStandardMaterial({ color: 0x59554e, roughness: 0.9 });
   for (let x = -6.72; x < 7.6; x += 2.24) box(0.013, 0.002, 18.4, x, 0.0004, 0, joint);
   for (let z = -7.5; z < 9; z += 2.5) box(15.56, 0.002, 0.013, 0, 0.0004, z, joint);
   box(15.8, 0.18, 18.6, 0, 4.89, 0, shell);
-  box(15.8, 4.9, 0.19, 0, 2.45, -9.15, shell);
+  for (const [from, to] of [[-7.9, reception.center - 2.55], [reception.center + 2.55, 7.9]]) {
+    box(to - from, 4.9, 0.19, (from + to) / 2, 2.45, reception.threshold, shell);
+  }
+  box(5.10, 1.54, 0.22, reception.center, 4.12, reception.threshold, rib);
+  for (const side of [-1, 1]) {
+    box(0.18, 3.39, 0.35, reception.center + side * 2.57, 1.695, reception.threshold, steel);
+  }
   for (const side of [-1, 1]) {
     box(5.33, 4.9, 0.19, side * 5.225, 2.45, listeningRoom.threshold, shell);
     box(0.22, 3.52, 0.54, side * 2.56, 1.76, listeningRoom.threshold, steel);
@@ -332,6 +339,7 @@ export function createRoom(onMaterialLoad) {
   for (const z of [-8.79, -6.51, -4.25, -1.97, 0.31, 2.58]) box(0.18, 3.33, 0.095, 7.2, windowY, z, black);
   box(0.44, 0.085, 11.54, 7.13, 0.943, windowZ, steel);
   const roomOptions = { scene, box, lamp, texture, pbr, interactables, drawers, redraw: onMaterialLoad };
+  buildReception(roomOptions);
   const { flute, lid } = buildListeningRoom({ ...roomOptions, photograph });
   buildTrophyRoom(roomOptions);
   const updatePool = buildPoolTerrace(roomOptions);
@@ -350,7 +358,8 @@ export function createRoom(onMaterialLoad) {
     [trophyRoom.threshold + 0.183, trophyRoom.center, Math.PI / 2, "TROPHY ROOM"],
     [0, listeningRoom.threshold - 0.183, Math.PI, "MUSIC LOUNGE"],
     [poolTerrace.threshold + 0.183, poolTerrace.center, Math.PI / 2, "POOL TERRACE"],
-    [poolTerrace.threshold - 0.183, poolTerrace.center, -Math.PI / 2, "COMMAND DECK"]
+    [poolTerrace.threshold - 0.183, poolTerrace.center, -Math.PI / 2, "COMMAND DECK"],
+    [reception.center, reception.threshold + 0.183, 0, "RECEPTION"]
   ]) {
     const sign = new Mesh(new PlaneGeometry(2.72, 0.37), new MeshBasicMaterial({
       map: texture(730, 112, (ctx, w, h) => {
@@ -370,6 +379,7 @@ export function createRoom(onMaterialLoad) {
   }
   const doorSpecs = { scene, box, interactables, panels, steel, rib };
   const doors = {
+    reception: buildSharedDoor({ ...doorSpecs, id: "reception", x: reception.center, z: reception.threshold }),
     lounge: buildSharedDoor({ ...doorSpecs, id: "lounge", z: listeningRoom.threshold }),
     trophy: buildSharedDoor({ ...doorSpecs, id: "trophy", x: trophyRoom.threshold, z: trophyRoom.center, angle: Math.PI / 2 }),
     pool: buildSharedDoor({ ...doorSpecs, id: "pool", x: poolTerrace.threshold, z: poolTerrace.center, angle: Math.PI / 2 })

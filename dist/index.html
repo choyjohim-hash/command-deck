@@ -22,7 +22,7 @@
   <script src="room.js?v=room-navigation" defer></script>
   <script src="achievements.js" defer></script>
   <script src="intro.js" defer></script>
-  <script src="room3d.js?v=reflective-water-drawers" defer></script>
+  <script src="room3d.js?v=reception-lobby" defer></script>
 </head>
 <body id="top">
   <a class="skip" href="#main">Skip to content</a>
@@ -44,7 +44,7 @@
         <p class="intro intro-animation"><span data-intro-copy>I study chemical engineering and build tools for understanding how physical systems behave. My work spans acoustic sensing, process control and applied machine learning.</span><span class="intro-typing" aria-hidden="true"></span></p>
         <nav class="deck-quick-links" aria-label="Portfolio shortcuts">
           <a class="deck-primary" href="#work" data-monitor-link>View selected work <span aria-hidden="true">↗</span></a>
-          <button class="tour-entry" type="button" data-enter-tour hidden>Enter the command deck <span aria-hidden="true">→</span></button>
+          <button class="tour-entry" type="button" data-enter-tour hidden>Enter the 3D tour <span aria-hidden="true">→</span></button>
         </nav>
         <p class="deck-availability">Open to summer 2027 internships</p>
       </div>
@@ -68,11 +68,13 @@
         </div>
         <div class="room-menus">
           <nav class="room-destinations" aria-label="Rooms" hidden>
+            <button type="button" class="room-shortcut" data-room-shortcut="reception">Reception</button>
             <button type="button" class="room-shortcut" data-room-shortcut="deck" aria-current="location">Command deck</button>
             <button type="button" class="room-shortcut" data-room-shortcut="lounge">Music lounge</button>
             <button type="button" class="room-shortcut" data-room-shortcut="trophy">Trophy room</button>
             <button type="button" class="room-shortcut" data-room-shortcut="pool">Pool terrace</button>
           </nav>
+          <button type="button" class="room-shortcut door-toggle" data-door-toggle="reception" hidden aria-pressed="false">Open reception door</button>
           <button type="button" class="room-shortcut door-toggle" data-door-toggle="lounge" hidden aria-pressed="false">Open lounge door</button>
           <button type="button" class="room-shortcut door-toggle" data-door-toggle="trophy" hidden aria-pressed="false">Open trophy door</button>
           <button type="button" class="room-shortcut door-toggle" data-door-toggle="pool" hidden aria-pressed="false">Open terrace door</button>
