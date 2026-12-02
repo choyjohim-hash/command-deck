@@ -1,10 +1,10 @@
-import { ACESFilmicToneMapping, Euler, PCFShadowMap, PerspectiveCamera, PointLight, PMREMGenerator, Quaternion, Raycaster, Vector2, Vector3, WebGLRenderer } from "three";
+import { ACESFilmicToneMapping, CurvePath, Euler, LineCurve3, PCFShadowMap, PerspectiveCamera, PointLight, PMREMGenerator, Quaternion, Raycaster, Vector2, Vector3, WebGLRenderer } from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { RectAreaLightUniformsLib } from "three/addons/lights/RectAreaLightUniformsLib.js";
 import { bounds, createRoom, deskPanel, obstacles, spawn } from "./space.js";
 import { listeningRoom, loungeFurniture } from "./listening-room.js";
 import { trophyRoom, trophyFurniture } from "./trophy-room.js";
-import { poolTerrace, terraceObstacles } from "./pool-terrace.js";
+import { basin, poolLadder, poolTerrace, terraceObstacles } from "./pool-terrace.js";
 import { findWalkPath } from "./walk-path.js";
 import { connectFluteKeys } from "./flute-voice.js";
 import { makeArchitecturalRenderer } from "./render-quality.js";
@@ -13,6 +13,7 @@ function startExperience() {
   const canvas = document.querySelector(".room-canvas");
   const ui = document.querySelector(".walk-controls");
   const enter = ui.querySelector(".enter-room");
+  const ladderButton = ui.querySelector("[data-pool-ladder]");
   const destinations = document.querySelector(".room-destinations");
   const shortcuts = Array.from(destinations.querySelectorAll("[data-room-shortcut]"));
   const roomName = document.querySelector("[data-room-name]");
@@ -73,6 +74,8 @@ function startExperience() {
   let previousWaterFrame = 0;
   let holdingFlute = false;
   let currentRoom;
+  let swimming = false;
+  let swimTargetY = poolLadder.water.y;
   const keys = new Set();
   const movementKeys = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
   const ray = new Raycaster();
@@ -147,7 +150,10 @@ function startExperience() {
     if (route && progress < 1) {
       camera.position.copy(route.path.getPoint(eased));
       const ahead = route.path.getPoint(Math.min(1, eased + 1.7 / route.length));
-      const lookYaw = Math.atan2(camera.position.x - ahead.x, camera.position.z - ahead.z);
+      const dx = camera.position.x - ahead.x;
+      const dz = camera.position.z - ahead.z;
+      const lookYaw = route.ladderYaw !== undefined && Math.hypot(dx, dz) < 0.22
+        ? route.ladderYaw : Math.atan2(dx, dz);
       routeLook.setFromEuler(heading.set(0.03, lookYaw, 0));
       const weight = clamp(progress / 0.21, 0, 1);
       const arrival = clamp((progress - 0.73) / 0.27, 0, 1);
@@ -187,6 +193,8 @@ function startExperience() {
     updateCamera();
     ray.setFromCamera(position, camera);
     return ray.intersectObjects(interactables, false).find(({ object, point, distance }) => {
+      if (object.userData.ladder) return currentRoom === "pool" && distance < 4.1;
+      if (swimming) return false;
       if (object.userData.door) return distance <= 4.2;
       if (object.userData.flute && distance > 8.4) return false;
       return doorsByLocation.every(({ threshold, axis, across, center, geometry }) => {
@@ -203,6 +211,7 @@ function startExperience() {
   function targetTitle(object) {
     const data = object?.userData;
     if (data?.door) return doorFor(data.door).open ? "Close door" : "Open door";
+    if (data?.ladder) return swimming ? "Climb out" : "Climb in";
     if (data?.flute) return "Pick up platinum flute";
     if (data?.exhibit) return data.exhibit.title;
     return data?.station?.title ?? data?.control?.title ?? data?.music?.title ?? "";
@@ -237,6 +246,8 @@ function startExperience() {
 
   function activate(object) {
     if (holdingFlute) return;
+    if (object?.userData.ladder) climbLadder();
+    if (object?.userData.ladder || swimming) return;
     if (object?.userData.exhibit) {
       setPlaying(false);
       if (locked()) document.exitPointerLock();
@@ -289,15 +300,14 @@ function startExperience() {
     reticle.hidden = !enabled;
     hint.hidden = !enabled;
     targetLabel.hidden = !enabled || !selected;
-    hint.textContent = "WASD to move · Mouse to look · Aim and click · Esc to pause";
     canvas.style.cursor = enabled ? "none" : "";
     if (!enabled) {
       keys.clear();
       velocity.set(0, 0);
       pointer = undefined;
-      enter.textContent = used ? "Resume walk" : "Walk around";
       highlight();
     }
+    syncPoolControls();
     dirty = true;
   }
 
@@ -319,6 +329,57 @@ function startExperience() {
   }
 
   returnFlute.addEventListener("click", () => setHoldingFlute(false));
+  ladderButton.addEventListener("click", climbLadder);
+
+  function syncPoolControls() {
+    ladderButton.hidden = currentRoom !== "pool";
+    ladderButton.textContent = swimming ? "Climb out" : "Climb in";
+    enter.textContent = swimming ? "Swim" : used ? "Resume walk" : "Walk around";
+    hint.textContent = swimming
+      ? "WASD to swim · C to dive · Space to surface · E at ladder · Esc to pause"
+      : currentRoom === "pool" ? "WASD to walk · Aim and click the ladder, or press E nearby · Esc to pause"
+      : "WASD to move · Mouse to look · Aim and click · Esc to pause";
+    if (currentRoom === "pool") roomGuide.textContent = swimming
+      ? "Select Swim to move. Use the ladder to get out."
+      : "Use the ladder to climb into the pool.";
+  }
+
+  function setSwimming(enabled) {
+    swimming = enabled;
+    swimTargetY = poolLadder.water.y;
+    root.classList.toggle("pool-swimming", enabled);
+    root.classList.toggle("pool-submerged", enabled && camera.position.y < basin.waterY);
+    syncPoolControls();
+  }
+
+  function climbLadder() {
+    if (currentRoom !== "pool" || flight || station || transferring) return;
+    const point = ({ x, y, z }) => new Vector3(x, y, z);
+    const entering = !swimming;
+    const deck = point(poolLadder.deck);
+    const water = point(poolLadder.water);
+    const top = point(poolLadder.top);
+    const bottom = point(poolLadder.bottom);
+    const start = camera.position.clone();
+    const path = entering ? findWalkPath(start, deck, isWalkable) : new CurvePath();
+    if (!path) return;
+    const steps = entering ? [deck, top, bottom, water] : [start, water, bottom, top, deck];
+    for (let i = 1; i < steps.length; i += 1) {
+      if (steps[i - 1].distanceToSquared(steps[i]) > 0.00001) path.add(new LineCurve3(steps[i - 1], steps[i]));
+    }
+    const length = path.getLength();
+    const ladderYaw = entering ? 0 : Math.PI;
+    const rotation = new Quaternion().setFromEuler(heading.set(entering ? -0.075 : 0.025, ladderYaw, 0));
+    for (const menu of roomMenus) menu.open = false;
+    keys.clear();
+    velocity.set(0, 0);
+    flyTo({ position: steps.at(-1), rotation }, Math.max(1180, length * 330), () => {
+      yaw = ladderYaw;
+      pitch = entering ? -0.075 : 0.025;
+      setSwimming(entering);
+      if (!playing) enter.focus({ preventScroll: true });
+    }, { path, length, doors: [], ladderYaw });
+  }
 
   enter.addEventListener("click", () => {
     if (flight || station || transferring) return;
@@ -384,6 +445,7 @@ function startExperience() {
     if (locked() && playing) aim(event.movementX, event.movementY);
   });
   window.addEventListener("keydown", (event) => {
+    if (flight?.route?.ladderYaw !== undefined) return;
     if (event.code === "Escape" && flight?.route) {
       flight = undefined;
       root.classList.remove("room-camera-moving");
@@ -403,10 +465,18 @@ function startExperience() {
       }
       return;
     }
+    if (event.code === "KeyE" && !event.repeat && currentRoom === "pool" && !soundtrack.open && root.classList.contains("deck-tour")) {
+      const ladder = swimming ? poolLadder.water : poolLadder.deck;
+      if (Math.hypot(camera.position.x - ladder.x, camera.position.z - ladder.z) < 1.6) climbLadder();
+      return;
+    }
     if (!playing) return;
     if (event.code === "Escape" && !locked()) {
       setPlaying(false);
       enter.focus();
+    } else if (swimming && (event.code === "Space" || event.code === "KeyC")) {
+      event.preventDefault();
+      swimTargetY = event.code === "KeyC" ? -0.74 : poolLadder.water.y;
     } else if (movementKeys.has(event.code)) {
       event.preventDefault();
       keys.add(event.code);
@@ -497,6 +567,7 @@ function startExperience() {
         } else button.removeAttribute("aria-current");
       }
       roomGuide.textContent = guides[room];
+      syncPoolControls();
     }
     for (const button of doorButtons) {
       const { axis, across, threshold, center } = doorFor(button.dataset.doorToggle);
@@ -522,6 +593,7 @@ function startExperience() {
 
   for (const button of doorButtons) button.addEventListener("click", () => toggleDoor(doorFor(button.dataset.doorToggle)));
   document.addEventListener("portfolio-tour-exit", () => {
+    if (swimming) setSwimming(false);
     yaw = spawn.yaw;
     pitch = 0.035;
     camera.position.set(spawn.x, spawn.y, spawn.z);
@@ -531,7 +603,7 @@ function startExperience() {
   });
   for (const button of shortcuts) {
     button.addEventListener("click", () => {
-      if (flight || station || playing || holdingFlute || transferring) return;
+      if (flight || station || playing || holdingFlute || transferring || swimming) return;
       const room = button.dataset.roomShortcut;
       if (room === currentRoom) return;
       const door = doorFor(room);
@@ -555,24 +627,35 @@ function startExperience() {
     });
   }
 
+  function isChangingDepth() {
+    return swimming && Math.abs(camera.position.y - swimTargetY) > 0.003;
+  }
+
   function move(seconds) {
     const forward = Number(keys.has("KeyW") || keys.has("ArrowUp")) - Number(keys.has("KeyS") || keys.has("ArrowDown"));
     const side = Number(keys.has("KeyD") || keys.has("ArrowRight")) - Number(keys.has("KeyA") || keys.has("ArrowLeft"));
-    const speed = 3.35 / Math.max(1, Math.hypot(forward, side));
+    const speed = (swimming ? 1.8 : 3.35) / Math.max(1, Math.hypot(forward, side));
     const targetX = (side * Math.cos(yaw) - forward * Math.sin(yaw)) * speed;
     const targetZ = -(side * Math.sin(yaw) + forward * Math.cos(yaw)) * speed;
     const blend = motion.matches ? 1 : 1 - Math.exp(-seconds * 16);
     velocity.x += (targetX - velocity.x) * blend;
     velocity.y += (targetZ - velocity.y) * blend;
-    if (!forward && !side && velocity.lengthSq() < 0.0025) {
+    if (!forward && !side && !isChangingDepth() && velocity.lengthSq() < 0.0025) {
       velocity.set(0, 0);
       return;
     }
     const x = camera.position.x + velocity.x * seconds;
     const z = camera.position.z + velocity.y * seconds;
-    if (isWalkable(x, camera.position.z)) camera.position.x = x;
-    if (isWalkable(camera.position.x, z)) camera.position.z = z;
-    updateRoomLabel();
+    if (swimming) {
+      camera.position.x = clamp(x, basin.x - basin.width / 2 + 0.24, basin.x + basin.width / 2 - 0.24);
+      camera.position.z = clamp(z, basin.z - basin.depth / 2 + 0.24, basin.z + basin.depth / 2 - 0.24);
+      const depthBlend = motion.matches ? 1 : 1 - Math.exp(-seconds * 4.1);
+      camera.position.y += (swimTargetY - camera.position.y) * depthBlend;
+    } else {
+      if (isWalkable(x, camera.position.z)) camera.position.x = x;
+      if (isWalkable(camera.position.x, z)) camera.position.z = z;
+      updateRoomLabel();
+    }
     dirty = true;
   }
 
@@ -619,16 +702,17 @@ function startExperience() {
       lid.rotation.x += clamp(lidTarget - lid.rotation.x, -step, step);
       dirty = true;
     }
-    if (playing && (keys.size || velocity.lengthSq())) move(elapsed);
+    if (playing && !flight && (keys.size || velocity.lengthSq() || isChangingDepth())) move(elapsed);
+    if (swimming) root.classList.toggle("pool-submerged", camera.position.y < basin.waterY);
     if ((currentRoom === "pool" || flight?.route?.doors.some((door) => door.id === "pool"))
       && time - previousWaterFrame >= 44 && !motion.matches && root.classList.contains("deck-tour")) {
       updatePool(time / 1000);
       previousWaterFrame = time;
       dirty = true;
     }
-    if (playing && !locked() && pointer) turnAtEdge(elapsed);
+    if (playing && !flight && !locked() && pointer) turnAtEdge(elapsed);
     if (!dirty || (!root.classList.contains("deck-tour") && !flight && !station)) return;
-    if (playing) highlight(chooseAt(cursor.set(0, 0)));
+    if (playing && !flight) highlight(chooseAt(cursor.set(0, 0)));
     updateCamera();
     architecturalRenderer.render(playing || !!flight || transferring, elapsed);
     dirty = false;
@@ -639,6 +723,7 @@ function startExperience() {
     reflections?.dispose();
     architecturalRenderer.dispose();
     setPlaying(false);
+    if (swimming) setSwimming(false);
     if (holdingFlute) setHoldingFlute(false);
     if (locked()) document.exitPointerLock();
     root.classList.remove("room-3d");

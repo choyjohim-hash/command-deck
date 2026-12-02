@@ -1,18 +1,26 @@
-import { CatmullRomCurve3, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, TubeGeometry, Vector3 } from "three";
+import { CatmullRomCurve3, DoubleSide, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, TubeGeometry, Vector3 } from "three";
 
 export const poolTerrace = {
   threshold: -7.75, center: 5.7, end: -20.25, minZ: 0.6, maxZ: 9.0, doorHalfWidth: 2.25,
   entry: { x: -9.55, y: 1.72, z: 5.7 }
 };
 
-const basin = { x: -15.1, z: 4.33, width: 7.75, depth: 4.47 };
+export const basin = { x: -15.1, z: 4.33, width: 7.75, depth: 4.47, waterY: -0.13 };
+const ladderX = -11.95;
+const farEdge = basin.z + basin.depth / 2;
+export const poolLadder = {
+  deck: { x: ladderX, y: 1.72, z: farEdge + 0.51 },
+  top: { x: ladderX, y: 1.50, z: farEdge - 0.14 },
+  bottom: { x: ladderX, y: 0.11, z: farEdge - 0.14 },
+  water: { x: ladderX, y: 0.11, z: farEdge - 0.53 }
+};
 const loungers = [-16.44, -13.45].map((x) => ({ x, z: 7.66, width: 2.02, depth: 0.78 }));
 export const terraceObstacles = [basin, ...loungers];
 
-export function buildPoolTerrace({ scene, box, lamp, pbr, texture }) {
+export function buildPoolTerrace({ scene, box, lamp, pbr, texture, interactables }) {
   const stone = pbr("concrete", { color: 0x9f9a89, roughness: 0.86, relief: 0.40, repeats: [3, 2] });
   const coping = new MeshStandardMaterial({ color: 0xacaa9d, roughness: 0.72 });
-  const tile = new MeshStandardMaterial({ color: 0x286671, roughness: 0.35 });
+  const tile = new MeshStandardMaterial({ color: 0x286671, roughness: 0.35, emissive: 0x17637a, emissiveIntensity: 0.22 });
   const metal = new MeshStandardMaterial({ color: 0x364149, metalness: 0.48, roughness: 0.42 });
   const cloth = pbr("wool", { color: 0x877d69, roughness: 0.9, relief: 0.3, repeats: [2, 1] });
   const light = new MeshBasicMaterial({ color: 0xffcf94, toneMapped: false });
@@ -37,7 +45,7 @@ export function buildPoolTerrace({ scene, box, lamp, pbr, texture }) {
     box(width - 0.14, 0.092, 0.22, x, 0.024, z + side * depth / 2, coping, scene, 0.016);
   }
   const water = new ShaderMaterial({
-    transparent: true, depthWrite: false,
+    transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true,
     uniforms: { seconds: { value: 0 } },
     vertexShader: `
       varying vec2 poolUV;
@@ -64,7 +72,8 @@ export function buildPoolTerrace({ scene, box, lamp, pbr, texture }) {
         float lamp = exp(-9. * abs(poolUV.y - .61)) * (.47 + .53 * c * c);
         vec3 color = mix(vec3(.035, .26, .32), vec3(.028, .10, .19), grazing);
         color += ripples * vec3(.07, .18, .17) + lamp * vec3(.105, .075, .039);
-        gl_FragColor = vec4(color, .81 + grazing * .16);
+        gl_FragColor = gl_FrontFacing ? vec4(color, .81 + grazing * .16)
+          : vec4(mix(vec3(.04, .30, .36), color * .74, grazing), .34 + .44 * grazing);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
@@ -72,12 +81,12 @@ export function buildPoolTerrace({ scene, box, lamp, pbr, texture }) {
   });
   const surface = new Mesh(new PlaneGeometry(width - 0.12, depth - 0.12), water);
   surface.rotation.x = -Math.PI / 2;
-  surface.position.set(x, -0.13, z);
+  surface.position.set(x, basin.waterY, z);
   scene.add(surface);
 
   const ladder = new MeshStandardMaterial({ color: 0xa3bac3, metalness: 0.8, roughness: 0.26 });
   for (const offset of [-0.24, 0.24]) {
-    const railX = -12.47 + offset;
+    const railX = ladderX + offset;
     const profile = [
       [railX, 0.015, far + 0.32], [railX, 0.6, far + 0.26], [railX, 0.77, far + 0.075],
       [railX, 0.64, far - 0.15], [railX, 0.12, far - 0.19], [railX, -0.79, far - 0.19]
@@ -85,7 +94,10 @@ export function buildPoolTerrace({ scene, box, lamp, pbr, texture }) {
     const rail = new CatmullRomCurve3(profile.map((point) => new Vector3(...point)));
     scene.add(new Mesh(new TubeGeometry(rail, 24, 0.029, 8, false), ladder));
   }
-  for (const y of [-0.04, -0.27, -0.5, -0.73]) box(0.5, 0.031, 0.10, -12.47, y, far - 0.19, ladder);
+  for (const y of [-0.04, -0.27, -0.5, -0.73]) box(0.5, 0.031, 0.10, ladderX, y, far - 0.19, ladder);
+  const ladderHit = box(0.73, 1.72, 0.64, ladderX, 0.04, far + 0.045, new MeshBasicMaterial({ visible: false }));
+  ladderHit.userData.ladder = true;
+  interactables.push(ladderHit);
 
   for (const edge of [minZ, maxZ]) {
     box(threshold - end, 0.19, 0.22, (end + threshold) / 2, 0.07, edge, stone);
