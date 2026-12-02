@@ -195,8 +195,9 @@ h2 { font-size: clamp(2.65rem, 5.3vw, 4.65rem); margin: .48rem 0 1rem; line-heig
 .enter-room:hover { background: #244c62; }
 .pool-ladder-control { margin-left: .22rem; padding: .65rem .75rem; border: 1px solid #7099a8; border-radius: .3rem; background: #101c28f2; color: #e2f5fd; font: .85rem/1.3 var(--mono); cursor: pointer; }
 .pool-ladder-control:hover { background: #244c62; }
-.pool-water-tint { display: none; position: absolute; inset: 0; pointer-events: none; z-index: 1; background: radial-gradient(ellipse at center, #1e8cab26 20%, #06384a85 100%); }
-.deck-tour.pool-submerged .pool-water-tint { display: block; }
+.pool-water-tint { position: absolute; inset: 0; pointer-events: none; z-index: 1; opacity: 0; transition: opacity .22s ease; background: radial-gradient(ellipse at 50% 35%, #309dba17 12%, #083e5273 100%); }
+.deck-tour.pool-submerged .pool-water-tint { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .pool-water-tint { transition: none; } }
 .pool-swimming .room-menus :is(.room-destinations, .door-toggle, .screen-directory) { display: none; }
 .room-play-hint, .room-target { color: #daf4ff; font: .86rem/1.45 var(--mono); text-shadow: 0 1px 7px #000; }
 .room-play-hint { position: absolute; pointer-events: none; z-index: 2; bottom: 1.4rem; left: 1.4rem; max-width: calc(100% - 10rem); }
