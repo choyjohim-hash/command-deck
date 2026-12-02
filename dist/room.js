@@ -161,11 +161,38 @@ if (typeof ResizeObserver === "function") {
   document.documentElement.classList.add("room-ready");
   cameraControls.hidden = false;
   tourEntry.hidden = false;
-  tourEntry.addEventListener("click", () => {
+  const tourLabel = tourEntry.querySelector("[data-tour-label]");
+  let waitFor3D = matchMedia("(hover: hover) and (pointer: fine)").matches && "WebGL2RenderingContext" in window;
+  let awaitingTour = false;
+  function enterTour() {
+    awaitingTour = false;
+    root.classList.remove("tour-awaiting");
+    tourEntry.removeAttribute("aria-busy");
+    tourLabel.textContent = "Enter the 3D tour";
     root.classList.add("deck-tour");
     const entry = root.classList.contains("room-3d")
       ? roomView.querySelector(".enter-room") : directory.querySelector("summary");
     entry.focus({ preventScroll: true });
+    document.dispatchEvent(new Event("portfolio-tour-enter"));
+  }
+  function finishTourLoad() {
+    waitFor3D = false;
+    if (awaitingTour) enterTour();
+  }
+  document.addEventListener("portfolio-first-frame", finishTourLoad);
+  document.addEventListener("portfolio-3d-unavailable", finishTourLoad);
+  tourEntry.addEventListener("click", () => {
+    if (!waitFor3D) {
+      enterTour();
+      return;
+    }
+    if (awaitingTour) return;
+    awaitingTour = true;
+    tourEntry.setAttribute("aria-busy", "true");
+    tourLabel.textContent = "Opening reception…";
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (awaitingTour) root.classList.add("tour-awaiting");
+    }));
   });
   document.querySelector("[data-exit-tour]").addEventListener("click", () => {
     root.classList.remove("deck-tour");

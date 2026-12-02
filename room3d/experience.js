@@ -32,7 +32,7 @@ function startExperience() {
   const root = document.documentElement;
   RectAreaLightUniformsLib.init();
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-  const { scene, interactables, drawers, updateTank, updatePool, doors, flute, lid } = createRoom(() => { dirty = true; });
+  const { scene, receptionScene, interactables, drawers, updateTank, updatePool, doors, flute, lid } = createRoom(() => { dirty = true; });
   const doorsByLocation = [
     { id: "reception", geometry: doors.reception, threshold: reception.threshold, axis: "z", across: "x", center: reception.center, room: reception },
     { id: "lounge", geometry: doors.lounge, threshold: listeningRoom.threshold, axis: "z", across: "x", center: 0, room: listeningRoom },
@@ -55,13 +55,32 @@ function startExperience() {
   const fluteLight = new PointLight(0xffe8fa, 0, 2.25);
   fluteLight.position.set(-0.37, 0.38, -0.38);
   camera.add(fluteLight);
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1));
   renderer.toneMapping = AgXToneMapping;
   renderer.toneMappingExposure = 1.19;
-  renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
-  const reflections = makeReflections(renderer, scene);
-  const architecturalRenderer = makeArchitecturalRenderer(renderer, scene, camera);
+  let reflections;
+  let architecturalRenderer;
+  let firstFrame = false;
+  let firstFrameCost = 0;
+  let upgradePending = false;
+  let receptionOnly = true;
+  const deferredRooms = new Set();
+  const localLights = [];
+  scene.updateMatrixWorld(true);
+  scene.traverse((object) => {
+    if (!object.isLight || object.isHemisphereLight || object.parent === camera) return;
+    const { x, z } = object.getWorldPosition(new Vector3());
+    const room = x >= trophyRoom.threshold && z < 0.9 ? "deck" : roomAt(x, z);
+    localLights.push({ object, room });
+  });
+
+  function showComplex() {
+    if (!receptionOnly) return;
+    receptionOnly = false;
+    for (const object of deferredRooms) object.visible = true;
+    deferredRooms.clear();
+  }
 
   let yaw = tourEntry.yaw;
   let pitch = 0.035;
@@ -428,6 +447,7 @@ function startExperience() {
     if (!root.classList.contains("room-3d")) return;
     const display = interactables.find((mesh) => mesh.userData.station?.id === event.detail.id);
     if (!display) return;
+    showComplex();
     if (holdingFlute) setHoldingFlute(false);
     event.preventDefault();
     setPlaying(false);
@@ -602,6 +622,7 @@ function startExperience() {
       }
       roomGuide.textContent = guides[room];
       syncPoolControls();
+      prepareFullLighting();
     }
     for (const button of doorButtons) {
       const { axis, across, threshold, center } = doorFor(button.dataset.doorToggle);
@@ -610,6 +631,7 @@ function startExperience() {
   }
 
   function setDoorOpen(door, open) {
+    if (open && door.id === "reception") showComplex();
     door.open = open;
     const button = doorButtons.find((item) => item.dataset.doorToggle === door.id);
     button.setAttribute("aria-pressed", String(open));
@@ -707,7 +729,7 @@ function startExperience() {
     camera.aspect = canvas.clientWidth / canvas.clientHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
-    architecturalRenderer.resize(canvas.clientWidth, canvas.clientHeight);
+    architecturalRenderer?.resize(canvas.clientWidth, canvas.clientHeight);
     if (station) {
       const pose = screenPose(station);
       if (flight) flight.destination = pose;
@@ -727,19 +749,49 @@ function startExperience() {
   root.classList.add("room-3d");
   destinations.hidden = false;
   updateRoomLabel();
+  function prepareFullLighting() {
+    if (architecturalRenderer || upgradePending || firstFrameCost > 180 || currentRoom === "reception"
+      || !root.classList.contains("deck-tour")) return;
+    upgradePending = true;
+    function finishLighting() {
+      if (currentRoom === "reception" || !root.classList.contains("deck-tour") || !root.classList.contains("room-3d")) {
+        upgradePending = false;
+        return;
+      }
+      if (playing || flight || transferring) {
+        window.setTimeout(finishLighting, 350);
+        return;
+      }
+      reflections = makeReflections(renderer, scene);
+      renderer.shadowMap.enabled = true;
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+      architecturalRenderer = makeArchitecturalRenderer(renderer, scene, camera);
+      resize();
+    }
+    window.setTimeout(() => {
+      if (window.requestIdleCallback) window.requestIdleCallback(finishLighting, { timeout: 1500 });
+      else finishLighting();
+    }, 450);
+  }
+  document.addEventListener("portfolio-tour-enter", () => {
+    dirty = true;
+    prepareFullLighting();
+  });
+
   renderer.setAnimationLoop((time) => {
+    if (firstFrame && firstFrameCost < 0) firstFrameCost = time + firstFrameCost;
     const frameSeconds = (time - (previousTime || time)) / 1000;
     const elapsed = Math.min(0.05, frameSeconds);
     previousTime = time;
-    if (flight) animateFlight(time);
     for (const door of doorsByLocation) {
       const target = Number(door.open);
       if (door.progress === target) continue;
-      const step = motion.matches ? 1 : elapsed * 2.6;
+      const step = motion.matches ? 1 : frameSeconds * 2.6;
       door.progress += clamp(target - door.progress, -step, step);
       door.geometry.setProgress(door.progress);
       dirty = true;
     }
+    if (flight) animateFlight(time);
     let drawerSettled = false;
     for (const state of drawers) {
       const target = Number(state.open);
@@ -773,11 +825,30 @@ function startExperience() {
     }
     if (swimming && !poolVisible) poolAudio.update(false, false);
     if (playing && !flight && !locked() && pointer) turnAtEdge(elapsed);
-    if (!dirty || (!root.classList.contains("deck-tour") && !flight && !station)) return;
+    const warming = !firstFrame && root.classList.contains("tour-awaiting");
+    if (!dirty || (!poolVisible && !flight && !station && !warming)) return;
     if (playing && !flight) highlight(chooseAt(cursor.set(0, 0)));
     updateCamera();
-    architecturalRenderer.render(playing || !!flight || transferring, elapsed);
+    if (receptionOnly) {
+      for (const object of scene.children) {
+        if (!object.visible || object === receptionScene || object === camera
+          || object === doors.reception.frame || object.isHemisphereLight) continue;
+        object.visible = false;
+        deferredRooms.add(object);
+      }
+    }
+    const litRoom = station ? "deck" : currentRoom;
+    for (const { object, room } of localLights) object.visible = room === litRoom;
     dirty = false;
+    const renderStarted = performance.now();
+    if (architecturalRenderer) architecturalRenderer.render(playing || !!flight || transferring, elapsed, currentRoom === "reception");
+    else renderer.render(scene, camera);
+    if (!firstFrame) {
+      firstFrame = true;
+      // Use the slower of the draw and the next paint to choose the graphics tier.
+      firstFrameCost = performance.now() - renderStarted > 180 ? 181 : -time;
+      document.dispatchEvent(new Event("portfolio-first-frame"));
+    }
   });
 
   document.addEventListener("visibilitychange", () => {
@@ -786,7 +857,7 @@ function startExperience() {
   canvas.addEventListener("webglcontextlost", () => {
     renderer.setAnimationLoop(null);
     reflections?.dispose();
-    architecturalRenderer.dispose();
+    architecturalRenderer?.dispose();
     setPlaying(false);
     if (swimming) setSwimming(false);
     poolAudio.close();
@@ -810,7 +881,7 @@ function makeReflections(renderer, scene) {
   const environment = new RoomEnvironment();
   const generator = new PMREMGenerator(renderer);
   try {
-    const map = generator.fromScene(environment, 0.033, 0.1, 75, { size: 256 });
+    const map = generator.fromScene(environment, 0.033, 0.1, 75, { size: 128 });
     scene.environment = map.texture;
     scene.environmentIntensity = 0.29;
     return map;
@@ -823,9 +894,12 @@ function makeReflections(renderer, scene) {
 }
 
 if (matchMedia("(hover: hover) and (pointer: fine)").matches && "WebGL2RenderingContext" in window) {
-  try {
-    startExperience();
-  } catch (error) {
-    console.info("The panoramic room is available while 3D is unavailable.", error.message);
-  }
+  requestAnimationFrame(() => window.setTimeout(() => {
+    try {
+      startExperience();
+    } catch (error) {
+      console.info("The panoramic room is available while 3D is unavailable.", error.message);
+      document.dispatchEvent(new Event("portfolio-3d-unavailable"));
+    }
+  }, 0));
 }

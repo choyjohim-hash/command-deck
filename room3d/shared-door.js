@@ -35,6 +35,7 @@ export function buildSharedDoor({ scene, box, interactables, id, x = 0, z, angle
 
   let progress = 0;
   return {
+    frame,
     setProgress(value) {
       progress = value;
       for (const { side, leaf } of leaves) leaf.position.x = side * (1.265 + 2.49 * progress);

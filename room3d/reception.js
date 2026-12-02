@@ -1,17 +1,18 @@
-import { Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry } from "three";
+import { CylinderGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, TorusGeometry } from "three";
 import { installAreaLight, installShadowLight } from "./architectural-lighting.js";
 import { buildReceptionBench } from "./seating.js";
 
 export const reception = {
   threshold: -9.15, center: -4.65, end: -18.15, halfWidth: 4.46, doorHalfWidth: 2.25,
-  entry: { x: -4.65, y: 1.72, z: -15.70, yaw: Math.PI }
+  entry: { x: -4.65, y: 1.72, z: -15.70, yaw: Math.PI - 0.21 }
 };
 
-const desk = { x: -7.39, z: -13.12, width: 1.02, depth: 2.90 };
+const desk = { x: -7.27, z: -12.12, width: 1.04, depth: 2.90 };
 const bench = { x: -1.20, z: -13.95, width: 0.76, depth: 2.40 };
-export const receptionFurniture = [desk, bench];
+const staff = { x: -8.10, z: -11.87, width: .56, depth: .60 };
+export const receptionFurniture = [desk, bench, staff];
 
-export function buildReception({ scene, box, lamp, texture, pbr }) {
+export function buildReception({ scene, box, lamp, texture, photograph, pbr }) {
   const { threshold, end, center, halfWidth } = reception;
   const midpoint = (threshold + end) / 2;
   const depth = threshold - end;
@@ -29,6 +30,9 @@ export function buildReception({ scene, box, lamp, texture, pbr }) {
   const upholstery = pbr("leather", {
     color: 0x8e8072, relief: 0.25, roughnessRange: [0.52, 0.80]
   });
+  const runner = pbr("wool", {
+    color: 0x3f6767, repeats: [8.0, 13.0], relief: .48, roughnessRange: [.71, .96], sheen: .30
+  });
   const frame = new MeshStandardMaterial({ color: 0x252a2c, roughness: 0.55, metalness: 0.46 });
   const bronze = new MeshStandardMaterial({ color: 0xa47b57, roughness: 0.44, metalness: 0.64 });
   const opal = new MeshBasicMaterial({ color: 0xffe1b5, toneMapped: false });
@@ -41,6 +45,7 @@ export function buildReception({ scene, box, lamp, texture, pbr }) {
   box(width, 0.12, depth, center, -0.06, midpoint, stone).receiveShadow = true;
   for (let x = center - 3.7; x < center + 4; x += 1.47) box(0.008, 0.002, depth, x, 0.001, midpoint, frame);
   for (let z = end + 0.92; z < threshold; z += 1.52) box(width, 0.002, 0.008, center, 0.001, z, frame);
+  box(2.45, .019, 5.2, center, .014, -14.0, runner, scene, .008).receiveShadow = true;
   for (const side of [-1, 1]) {
     const x = center + side * halfWidth;
     box(0.18, height, depth, x, height / 2, midpoint, plaster).receiveShadow = true;
@@ -62,6 +67,18 @@ export function buildReception({ scene, box, lamp, texture, pbr }) {
   installAreaLight(scene, [center - 2.12, height - 0.13, midpoint], [center - 2.12, 0, midpoint],
     [0.11, 7.53], 0xffe9d3, 5.8);
   for (const z of [-16.45, -11.37]) lamp(0xffe9d4, 22, center + 1.85, 3.88, z, 6.5);
+  const pendantZ = -13.15;
+  for (const [radius, drop] of [[.92, 3.59], [.59, 3.47]]) {
+    const ring = new Mesh(new TorusGeometry(radius, .022, 12, 64), bronze);
+    const lens = new Mesh(new TorusGeometry(radius, .012, 10, 64), opal);
+    ring.rotation.x = lens.rotation.x = Math.PI / 2;
+    ring.position.set(center, drop, pendantZ);
+    lens.position.copy(ring.position);
+    lens.position.y -= .018;
+    scene.add(ring, lens);
+    for (const side of [-1, 1]) box(.007, height - drop, .007, center + side * radius * .71, (height + drop) / 2, pendantZ + radius * .70, frame);
+  }
+  lamp(0xffe4bf, 16, center, 3.41, pendantZ, 5.7);
   installShadowLight(scene, {
     color: 0xffe8d2, intensity: 56, origin: [-4.8, 4.08, -14.85],
     aim: [desk.x, 0.55, desk.z], angle: 1.03, distance: 8, mapSize: 1024
@@ -83,6 +100,24 @@ export function buildReception({ scene, box, lamp, texture, pbr }) {
   solid(.066, .013, .02, desk.x - .198, 1.114, desk.z + .91, bronze, .004);
   solid(0.22, 0.025, 0.18, desk.x + 0.13, 0.98, desk.z - 0.56, frame);
   solid(0.19, 0.018, 0.155, desk.x + 0.13, 0.996, desk.z - 0.56, plaster, 0.005);
+  const bell = new Mesh(new SphereGeometry(.068, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), bronze);
+  bell.position.set(desk.x + .26, .987, desk.z - .89);
+  bell.scale.y = .67;
+  scene.add(bell);
+  const bellBase = new Mesh(new CylinderGeometry(.077, .082, .012, 24), frame);
+  bellBase.position.copy(bell.position);
+  bellBase.position.y -= .009;
+  scene.add(bellBase);
+  const plunger = new Mesh(new CylinderGeometry(.017, .010, .013, 20), bronze);
+  plunger.position.copy(bell.position);
+  plunger.position.y += .048;
+  scene.add(plunger);
+  const attendant = new Mesh(new PlaneGeometry(.67, 1.005), new MeshBasicMaterial({
+    map: photograph("reception-staff.webp"), color: 0xe8ded3, alphaTest: .36, toneMapped: false
+  }));
+  attendant.rotation.y = 2.19;
+  attendant.position.set(staff.x, 1.35, staff.z);
+  scene.add(attendant);
   buildReceptionBench({ scene, box, item: bench, upholstery, timber: walnut, metal: frame });
 
   function sign(w, h, x, y, z, angle, draw) {
@@ -94,6 +129,16 @@ export function buildReception({ scene, box, lamp, texture, pbr }) {
     screen.position.set(x + Math.sin(angle) * 0.024, y, z + Math.cos(angle) * 0.024);
     scene.add(screen);
   }
+  sign(2.64, .43, -8.88, 2.52, desk.z, Math.PI / 2, (ctx, w, h) => {
+    ctx.fillStyle = "#332d28";
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#ebcda0";
+    ctx.font = "62px Georgia, serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.letterSpacing = "8px";
+    ctx.fillText("RECEPTION", w / 2, h / 2);
+  });
   sign(3.65, 0.55, center, 3.66, threshold - 0.26, Math.PI, (ctx, w, h) => {
     ctx.fillStyle = "#222a2b";
     ctx.fillRect(0, 0, w, h);

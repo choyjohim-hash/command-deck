@@ -50,8 +50,13 @@ export function makeArchitecturalRenderer(renderer, scene, camera) {
       ambient.setSize(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
       reflections.resize(width, height);
     },
-    render(moving, frameTime) {
+    render(moving, frameTime, inReception) {
       if (!available) {
+        direct();
+        return;
+      }
+      if (inReception) {
+        reflections.update(false);
         direct();
         return;
       }

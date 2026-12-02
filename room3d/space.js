@@ -159,6 +159,8 @@ function liveMonitor(texture, state) {
 
 export function createRoom(onMaterialLoad) {
   const scene = new Scene();
+  const receptionScene = new Group();
+  scene.add(receptionScene);
   scene.background = new Color(0x08111e);
   scene.fog = new Fog(0x08111e, 14, 44);
   const interactables = [];
@@ -279,11 +281,11 @@ export function createRoom(onMaterialLoad) {
   for (let z = -7.5; z < 9; z += 2.5) box(15.56, 0.002, 0.008, 0, 0.0004, z, joint);
   box(15.8, 0.18, 18.6, 0, 4.89, 0, shell);
   for (const [from, to] of [[-7.9, reception.center - 2.55], [reception.center + 2.55, 7.9]]) {
-    box(to - from, 4.9, 0.19, (from + to) / 2, 2.45, reception.threshold, shell);
+    box(to - from, 4.9, 0.19, (from + to) / 2, 2.45, reception.threshold, shell, receptionScene);
   }
-  box(5.10, 1.54, 0.22, reception.center, 4.12, reception.threshold, rib);
+  box(5.10, 1.54, 0.22, reception.center, 4.12, reception.threshold, rib, receptionScene);
   for (const side of [-1, 1]) {
-    box(0.18, 3.39, 0.35, reception.center + side * 2.57, 1.695, reception.threshold, steel);
+    box(0.18, 3.39, 0.35, reception.center + side * 2.57, 1.695, reception.threshold, steel, receptionScene);
   }
   for (const side of [-1, 1]) {
     box(5.33, 4.9, 0.19, side * 5.225, 2.45, listeningRoom.threshold, shell);
@@ -339,7 +341,9 @@ export function createRoom(onMaterialLoad) {
   for (const z of [-8.79, -6.51, -4.25, -1.97, 0.31, 2.58]) box(0.18, 3.33, 0.095, 7.2, windowY, z, black);
   box(0.44, 0.085, 11.54, 7.13, 0.943, windowZ, steel);
   const roomOptions = { scene, box, lamp, texture, pbr, photograph, interactables, drawers, redraw: onMaterialLoad };
+  const preReception = new Set(scene.children);
   buildReception(roomOptions);
+  for (const child of scene.children.filter((item) => !preReception.has(item))) receptionScene.add(child);
   const { flute, lid } = buildListeningRoom(roomOptions);
   buildTrophyRoom(roomOptions);
   const updatePool = buildPoolTerrace(roomOptions);
@@ -460,5 +464,5 @@ export function createRoom(onMaterialLoad) {
     alarm.lampMaterial.color.setHex(state.alarm === "active" ? 0xff805f
       : state.alarm === "acknowledged" ? 0xffc482 : 0x8bb0bf);
   }
-  return { scene, interactables, drawers, updateTank, updatePool, doors, flute, lid };
+  return { scene, receptionScene, interactables, drawers, updateTank, updatePool, doors, flute, lid };
 }
