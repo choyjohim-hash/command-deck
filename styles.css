@@ -262,6 +262,19 @@ h2 { font-size: clamp(2.65rem, 5.3vw, 4.65rem); margin: .48rem 0 1rem; line-heig
 .screen-content > #telemetry .console-header h2 { font-size: 1rem; }
 .screen-content > #telemetry .console-header .eyebrow { font-size: .65rem; }
 .screen-content > #telemetry .indicator { font-size: .68rem; }
+@container (min-width: 48rem) {
+  [data-monitor-view="process-overview"]:not(.reading-surface) .screen-content > #telemetry {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    grid-template-rows: repeat(3, auto) 1fr;
+    column-gap: 1.3rem;
+    align-items: start;
+    max-width: 74rem;
+    padding: .8rem 1.2rem;
+  }
+  [data-monitor-view="process-overview"]:not(.reading-surface) :is(.console-header, .tank-readouts, .telemetry-status, .tank-controls) { grid-column: 1; }
+  [data-monitor-view="process-overview"]:not(.reading-surface) .trend { grid-area: 1 / 2 / span 4; margin: 0; }
+}
 .screen-content > :is(section, .console) { background: #0e1b26; }
 .room-3d .room-intro { text-shadow: 0 2px 6px #02060a, 0 6px 22px #000; }
 @keyframes screen-power-on { from { opacity: .25; } to { opacity: 1; } }
