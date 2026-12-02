@@ -1,5 +1,6 @@
 import { CylinderGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, TorusGeometry } from "three";
 import { installAreaLight, installShadowLight } from "./architectural-lighting.js";
+import { installFurniture } from "./furniture-assets.js";
 import { buildReceptionBench } from "./seating.js";
 
 export const reception = {
@@ -12,7 +13,7 @@ const bench = { x: -1.20, z: -13.95, width: 0.76, depth: 2.40 };
 const staff = { x: -8.10, z: -11.87, width: .56, depth: .60 };
 export const receptionFurniture = [desk, bench, staff];
 
-export function buildReception({ scene, box, lamp, texture, photograph, pbr }) {
+export function buildReception({ scene, staffScene, box, lamp, texture, pbr, redraw }) {
   const { threshold, end, center, halfWidth } = reception;
   const midpoint = (threshold + end) / 2;
   const depth = threshold - end;
@@ -112,12 +113,15 @@ export function buildReception({ scene, box, lamp, texture, photograph, pbr }) {
   plunger.position.copy(bell.position);
   plunger.position.y += .048;
   scene.add(plunger);
-  const attendant = new Mesh(new PlaneGeometry(.67, 1.005), new MeshBasicMaterial({
-    map: photograph("reception-staff.webp"), color: 0xe8ded3, alphaTest: .36, toneMapped: false
-  }));
-  attendant.rotation.y = 2.19;
-  attendant.position.set(staff.x, 1.35, staff.z);
-  scene.add(attendant);
+  // Start the character download after the entrance frame has been displayed.
+  document.addEventListener("portfolio-first-frame", () => {
+    requestAnimationFrame(() => installFurniture({
+      scene: staffScene,
+      file: "receptionist",
+      placements: [{ x: staff.x, z: staff.z, yaw: 2.19, height: 1.67 }],
+      redraw,
+    }));
+  }, { once: true });
   buildReceptionBench({ scene, box, item: bench, upholstery, timber: walnut, metal: frame });
 
   function sign(w, h, x, y, z, angle, draw) {

@@ -342,7 +342,7 @@ export function createRoom(onMaterialLoad) {
   box(0.44, 0.085, 11.54, 7.13, 0.943, windowZ, steel);
   const roomOptions = { scene, box, lamp, texture, pbr, photograph, interactables, drawers, redraw: onMaterialLoad };
   const preReception = new Set(scene.children);
-  buildReception(roomOptions);
+  buildReception({ ...roomOptions, staffScene: receptionScene });
   for (const child of scene.children.filter((item) => !preReception.has(item))) receptionScene.add(child);
   const { flute, lid } = buildListeningRoom(roomOptions);
   buildTrophyRoom(roomOptions);

@@ -1,9 +1,15 @@
-The two Innerscene furniture models are public-domain (CC0) GLB assets.
+The Innerscene models below are public-domain (CC0) GLB assets.
 
 VECTOR Ergonomic Office Chair
 https://www.innerscene.com/tools/library/3d-parts/vector-ergonomic-office-chair-ae299d68
 
 Link Armless Modular Sofa
 https://www.innerscene.com/tools/library/3d-parts/link-armless-modular-sofa-c0827105
+
+Mei, hotel receptionist
+https://www.innerscene.com/tools/library/3d-parts/mei-3d-person-receptionist-d36b82b9
+Adapted by resizing and compressing textures and applying a young-adult MakeHuman CC0 skin.
+https://download.tuxfamily.org/makehuman/assets/1.1/base/skins/textures/young_lightskinned_female_diffuse.png
+https://www.makehumancommunity.org/about/license.html
 
 The operator console, audio console, trophy vitrines and flute display case were built in Three.js for this site.
