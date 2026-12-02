@@ -149,17 +149,18 @@ h2 { font-size: clamp(2.65rem, 5.3vw, 4.65rem); margin: .48rem 0 1rem; line-heig
 .screen-selected span { visibility: hidden; }
 .room-controls { position: absolute; z-index: 3; left: max(.85rem, env(safe-area-inset-left)); right: max(.85rem, env(safe-area-inset-right)); bottom: max(.85rem, env(safe-area-inset-bottom)); display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: .5rem; pointer-events: none; }
 .room-controls > * { pointer-events: auto; }
-.camera-controls, .screen-directory, .soundtrack { border: 1px solid #74909d90; background: #101c28ed; border-radius: .32rem; box-shadow: 0 .3rem 1rem #0008; }
+.camera-controls, .room-menus { border: 1px solid #74909d75; background: #101c28f2; border-radius: .6rem; box-shadow: 0 .4rem 1.2rem #0007; }
 .camera-controls { display: flex; padding: .23rem; gap: .23rem; }
 .room:not(:has(.can-pan)) .camera-controls { visibility: hidden; }
-.camera-controls button, .room-menus summary { border: 1px solid transparent; border-radius: .2rem; padding: .4rem .52rem; min-height: 2.4rem; background: transparent; color: #e2f5fd; font: .81rem/1.25 var(--mono); cursor: pointer; }
+.camera-controls button, .room-menus summary { border: 1px solid transparent; border-radius: .35rem; padding: .4rem .6rem; min-height: 2.4rem; background: transparent; color: #e2f5fd; font: .8rem/1.25 var(--mono); cursor: pointer; }
 .camera-controls button:hover:not(:disabled), .room-menus summary:hover { background: #254553; border-color: #6ac0d07c; }
 .camera-controls button:disabled { color: #8d9fae; cursor: default; }
-.room-menus { position: relative; display: flex; gap: .4rem; }
-.room-shortcut { border: 1px solid #bb93d68c; background: #261e33ed; color: #f1dafa; border-radius: .32rem; padding: .4rem .52rem; cursor: pointer; font: .81rem/1.25 var(--mono); }
-.room-shortcut:hover { background: #403053; }
+.room-menus { position: relative; display: flex; align-items: center; gap: .25rem; padding: .25rem; }
+.room-destinations { display: flex; gap: .22rem; align-items: center; padding-right: .3rem; border-right: 1px solid #7a9baa54; }
+.room-shortcut { border: 1px solid transparent; background: transparent; color: #d7e7ed; border-radius: .35rem; padding: .46rem .62rem; min-height: 2.4rem; cursor: pointer; font: .8rem/1.25 var(--mono); }
+.room-shortcut:hover, .room-menus details[open] > summary { background: #254553; border-color: #6ac0d07c; }
+.room-shortcut[aria-current="location"] { color: #bef5eb; background: #24403f; border-color: #7bc9b17a; cursor: default; }
 .room-shortcut[hidden] { display: none; }
-.in-listening-room .room-intro { visibility: hidden; }
 .soundtrack-panel .poster-credits { font-size: .72rem; margin-top: .35rem; }
 .soundtrack-panel .poster-credits a { display: inline; padding: 0; font-size: inherit; text-decoration: underline; }
 .screen-directory { position: relative; }
@@ -192,8 +193,7 @@ h2 { font-size: clamp(2.65rem, 5.3vw, 4.65rem); margin: .48rem 0 1rem; line-heig
 .walk-controls { position: absolute; z-index: 1; left: max(1.5rem, calc((100% - 78rem) / 2)); bottom: max(1.8rem, env(safe-area-inset-bottom)); max-width: calc(100% - 3rem); }
 .enter-room { background: #0f2938ef; color: #dcfbff; border: 1px solid #79dce8; border-radius: .3rem; padding: .65rem .95rem; font: 600 1rem/1.3 var(--mono); cursor: pointer; box-shadow: 0 0 1rem #0b334f80; }
 .enter-room:hover { background: #244c62; }
-.walk-guide, .room-play-hint, .room-target { color: #daf4ff; font: .86rem/1.45 var(--mono); text-shadow: 0 1px 7px #000; }
-.walk-guide { margin-top: .65rem; }
+.room-play-hint, .room-target { color: #daf4ff; font: .86rem/1.45 var(--mono); text-shadow: 0 1px 7px #000; }
 .room-play-hint { position: absolute; pointer-events: none; z-index: 2; bottom: 1.4rem; left: 1.4rem; max-width: calc(100% - 10rem); }
 .room-reticle { pointer-events: none; position: absolute; z-index: 1; left: 50%; top: 50%; width: .5rem; height: .5rem; border: 1px solid #f0fcff; border-radius: 50%; transform: translate(-50%,-50%); box-shadow: 0 0 .5rem #000; }
 .room-reticle.has-target { border-color: var(--cyan); box-shadow: 0 0 .75rem #8afdff; }
@@ -333,10 +333,8 @@ h2 { font-size: clamp(2.65rem, 5.3vw, 4.65rem); margin: .48rem 0 1rem; line-heig
 }
 .deck-quick-links .deck-primary { color: #09242a; background: #8de2df; border-color: #8de2df; }
 .deck-quick-links a:hover, .deck-quick-links button:hover, .achievement-heading button:hover { color: #fff; background: #26505a; }
-.room:has(.is-zoomed) .room-intro, .in-trophy-room .room-intro { visibility: hidden; }
+.room:has(.is-zoomed) .room-intro { visibility: hidden; }
 .room-menus { flex-wrap: wrap; justify-content: flex-end; }
-.trophy-shortcut { border-color: #c19762; background: #352820ef; color: #f8e4c2; }
-.trophy-shortcut:hover { background: #543d2a; }
 .achievement-dialog {
   color: #eaf1f7; background: linear-gradient(130deg, #142533, #0c1721);
   border: 1px solid #b49b72; padding: clamp(.9rem, 3vw, 1.6rem);
@@ -417,7 +415,32 @@ h2 { font-size: clamp(2.65rem, 5.3vw, 4.65rem); margin: .48rem 0 1rem; line-heig
 .room:has(.is-zoomed) :is(.portfolio-masthead, .portfolio-projects),
 html:not(.deck-tour) :is(.room-controls, .walk-controls) { visibility: hidden; }
 .deck-tour .deck-photo, .room:has(.is-zoomed) .deck-photo { opacity: 0; visibility: hidden; }
-.portfolio-return { background: #0c1e2bfa; border-color: #72919e; color: #f1f6f7; }
+.tour-chrome { display: none; }
+.deck-tour .tour-chrome {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: .65rem;
+  position: absolute; z-index: 3; inset: max(.9rem, env(safe-area-inset-top)) max(.9rem, env(safe-area-inset-right)) auto max(.9rem, env(safe-area-inset-left));
+  pointer-events: none;
+}
+.tour-location { display: flex; align-items: center; gap: .75rem; padding: .6rem .85rem .6rem .64rem; border: 1px solid #74909d75; border-radius: .6rem; background: #101c28f2; }
+.tour-mark { display: grid; place-items: center; width: 2.15rem; aspect-ratio: 1; border-radius: .35rem; background: #28494c; color: #cef3ed; font: 700 .82rem var(--mono); flex: none; }
+.tour-name { margin: 0; color: #eff9fd; font-weight: 650; line-height: 1.24; }
+.tour-guide { margin: .15rem 0 0; color: #b8cbd5; font: .75rem/1.4 var(--mono); }
+.portfolio-return { pointer-events: auto; background: #101c28f2; border-color: #74909d75; color: #edf7f9; }
+.portfolio-return span { color: #a7e7df; }
+.room-walking .tour-chrome :is(.tour-guide, .portfolio-return),
+.room-camera-moving .tour-chrome,
+.holding-flute .tour-chrome,
+.room:has(.is-zoomed) .tour-chrome { visibility: hidden; }
+@media (max-width: 55rem) {
+  .room-3d .walk-controls { bottom: 5.2rem; left: .9rem; }
+}
+@media (max-width: 35rem) {
+  .room-3d .room-menus { width: 100%; justify-content: flex-start; }
+  .room-3d .walk-controls { bottom: 7.1rem; }
+  .room-destinations { flex-basis: 100%; border-right: 0; border-bottom: 1px solid #7a9baa54; padding: 0 0 .24rem; }
+  .room-destinations button { flex: 1; }
+  .tour-mark { display: none; }
+}
 .room-transfer::after {
   content: ""; position: fixed; inset: 0; z-index: 15; pointer-events: none; background: #050d13;
   animation: room-transfer .52s ease both;

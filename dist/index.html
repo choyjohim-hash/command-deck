@@ -14,15 +14,15 @@
   <meta property="og:image:alt" content="An industrial command deck overlooking a process plant at night.">
   <meta name="theme-color" content="#0d1622">
   <title>Joel Choy | Command Deck</title>
-  <link rel="stylesheet" href="styles.css?v=process-overview">
+  <link rel="stylesheet" href="styles.css?v=room-navigation">
   <script src="tank-model.js" defer></script>
   <script src="telemetry.js" defer></script>
   <script src="sections.js" defer></script>
   <script src="soundtrack.js?v=listening-room" defer></script>
-  <script src="room.js?v=process-overview" defer></script>
+  <script src="room.js?v=room-navigation" defer></script>
   <script src="achievements.js" defer></script>
   <script src="intro.js" defer></script>
-  <script src="room3d.js?v=process-overview" defer></script>
+  <script src="room3d.js?v=room-navigation" defer></script>
 </head>
 <body id="top">
   <a class="skip" href="#main">Skip to content</a>
@@ -53,6 +53,13 @@
         <a href="#research" data-monitor-link><span>OT resilience · Research proposal</span><strong>CO₂ sampling integrity <b aria-hidden="true">↗</b></strong></a>
         <a href="#ai-work" data-monitor-link><span>Process control · Simulation</span><strong>Engineering with AI agents <b aria-hidden="true">↗</b></strong></a>
       </nav>
+      <header class="tour-chrome">
+        <div class="tour-location">
+          <span class="tour-mark" aria-hidden="true">JC</span>
+          <div><p class="tour-name" data-room-name>Command deck</p><p class="tour-guide" data-room-guide>Choose a monitor to explore.</p></div>
+        </div>
+        <button type="button" class="room-shortcut portfolio-return" data-exit-tour><span aria-hidden="true">←</span> Portfolio</button>
+      </header>
       <div class="room-controls" hidden>
         <div class="camera-controls" aria-label="Room camera" role="group">
           <button type="button" data-pan="-1" aria-label="Look left">Look left</button>
@@ -60,11 +67,13 @@
           <button type="button" data-pan="1" aria-label="Look right">Look right</button>
         </div>
         <div class="room-menus">
-          <button type="button" class="room-shortcut portfolio-return" data-exit-tour>Portfolio</button>
+          <nav class="room-destinations" aria-label="Rooms" hidden>
+            <button type="button" class="room-shortcut" data-room-shortcut="deck" aria-current="location">Command deck</button>
+            <button type="button" class="room-shortcut" data-room-shortcut="lounge">Music lounge</button>
+            <button type="button" class="room-shortcut" data-room-shortcut="trophy">Trophy room</button>
+          </nav>
           <button type="button" class="room-shortcut door-toggle" data-door-toggle="lounge" hidden aria-pressed="false">Open lounge door</button>
           <button type="button" class="room-shortcut door-toggle" data-door-toggle="trophy" hidden aria-pressed="false">Open trophy door</button>
-          <button type="button" class="room-shortcut trophy-shortcut" data-room-shortcut="trophy" hidden>Trophy room</button>
-          <button type="button" class="room-shortcut" data-room-shortcut="lounge" hidden>Music lounge</button>
           <details class="soundtrack" name="room-menu">
             <summary>Soundtrack</summary>
             <div class="soundtrack-panel">
@@ -99,8 +108,8 @@
             </div>
           </details>
           <details class="screen-directory" name="room-menu">
-            <summary>Monitor directory</summary>
-            <nav aria-label="Monitor directory">
+            <summary>Monitors</summary>
+            <nav aria-label="Monitors">
               <a href="#research" data-monitor-link>CO₂ sampling</a>
               <a href="#work" data-monitor-link>EchoFlow</a>
               <a href="#ai-work" data-monitor-link>AI workflow</a>
@@ -116,7 +125,6 @@
         <canvas class="room-canvas" aria-label="First-person 3D command deck and connected rooms" tabindex="-1" hidden></canvas>
         <div class="walk-controls" hidden>
           <button type="button" class="enter-room">Walk around</button>
-          <p class="walk-guide">WASD to move · Mouse to look · Esc to pause</p>
         </div>
         <div class="room-reticle" aria-hidden="true" hidden></div>
         <p class="room-target" aria-live="off" hidden></p>

@@ -11,7 +11,11 @@ function startExperience() {
   const canvas = document.querySelector(".room-canvas");
   const ui = document.querySelector(".walk-controls");
   const enter = ui.querySelector(".enter-room");
-  const shortcuts = Array.from(document.querySelectorAll("[data-room-shortcut]"));
+  const destinations = document.querySelector(".room-destinations");
+  const shortcuts = Array.from(destinations.querySelectorAll("[data-room-shortcut]"));
+  const roomName = document.querySelector("[data-room-name]");
+  const roomGuide = document.querySelector("[data-room-guide]");
+  const roomMenus = document.querySelectorAll(".room-menus details");
   const doorButtons = Array.from(document.querySelectorAll("[data-door-toggle]"));
   const soundtrack = document.querySelector(".soundtrack");
   const flutePanel = document.querySelector(".flute-player");
@@ -64,6 +68,7 @@ function startExperience() {
   let dirty = true;
   let previousTime = 0;
   let holdingFlute = false;
+  let currentRoom;
   const keys = new Set();
   const movementKeys = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
   const ray = new Raycaster();
@@ -294,6 +299,7 @@ function startExperience() {
 
   enter.addEventListener("click", () => {
     if (flight || station || transferring) return;
+    for (const menu of roomMenus) menu.open = false;
     used = true;
     try {
       canvas.requestPointerLock?.()?.catch(() => {
@@ -438,10 +444,21 @@ function startExperience() {
     const inLounge = camera.position.z > listeningRoom.threshold && !inTrophy;
     root.classList.toggle("in-trophy-room", inTrophy);
     root.classList.toggle("in-listening-room", inLounge);
-    for (const button of shortcuts) {
-      const current = button.dataset.roomShortcut === (inTrophy ? "trophy" : inLounge ? "lounge" : "deck");
-      const label = current ? "Command deck" : button.dataset.roomShortcut === "trophy" ? "Trophy room" : "Music lounge";
-      if (button.textContent !== label) button.textContent = label;
+    const room = inTrophy ? "trophy" : inLounge ? "lounge" : "deck";
+    if (room !== currentRoom) {
+      currentRoom = room;
+      const guides = {
+        deck: "Click a monitor or a console control.",
+        lounge: "Pick up the flute or use the soundtrack panel.",
+        trophy: "Click a display case to open its exhibit."
+      };
+      for (const button of shortcuts) {
+        if (button.dataset.roomShortcut === room) {
+          button.setAttribute("aria-current", "location");
+          roomName.textContent = button.textContent;
+        } else button.removeAttribute("aria-current");
+      }
+      roomGuide.textContent = guides[room];
     }
     for (const button of doorButtons) {
       const { axis, across, threshold, center } = doorFor(button.dataset.doorToggle);
@@ -466,16 +483,25 @@ function startExperience() {
   }
 
   for (const button of doorButtons) button.addEventListener("click", () => toggleDoor(doorFor(button.dataset.doorToggle)));
+  document.addEventListener("portfolio-tour-exit", () => {
+    yaw = spawn.yaw;
+    pitch = 0.035;
+    camera.position.set(spawn.x, spawn.y, spawn.z);
+    updateRoomLabel();
+    highlight();
+    dirty = true;
+  });
   for (const button of shortcuts) {
     button.addEventListener("click", () => {
       if (flight || station || playing || holdingFlute || transferring) return;
-      soundtrack.open = false;
-      const door = doorFor(button.dataset.roomShortcut);
-      const returning = camera.position[door.axis] > door.threshold;
-      const destination = returning ? spawn : door.room.entry;
-      setDoorOpen(door, true);
+      const room = button.dataset.roomShortcut;
+      if (room === currentRoom) return;
+      for (const menu of roomMenus) menu.open = false;
+      const door = doorFor(room);
+      const destination = door ? door.room.entry : spawn;
+      if (door) setDoorOpen(door, true);
       transferRoom(() => {
-        yaw = returning ? spawn.yaw : door.id === "trophy" ? -Math.PI / 2 : Math.PI;
+        yaw = room === "trophy" ? -Math.PI / 2 : room === "lounge" ? Math.PI : spawn.yaw;
         pitch = 0.03;
         camera.position.set(destination.x, destination.y, destination.z);
         updateRoomLabel();
@@ -529,7 +555,7 @@ function startExperience() {
   updateCamera();
   ui.hidden = false;
   root.classList.add("room-3d");
-  for (const button of shortcuts) button.hidden = false;
+  destinations.hidden = false;
   updateRoomLabel();
   renderer.setAnimationLoop((time) => {
     const elapsed = Math.min(0.05, (time - (previousTime || time)) / 1000);
@@ -569,7 +595,10 @@ function startExperience() {
     root.classList.remove("room-camera-moving");
     canvas.hidden = true;
     ui.hidden = true;
-    for (const button of [...shortcuts, ...doorButtons]) button.hidden = true;
+    destinations.hidden = true;
+    for (const button of doorButtons) button.hidden = true;
+    roomName.textContent = "Command deck";
+    roomGuide.textContent = "Choose a monitor to explore.";
     root.classList.remove("in-trophy-room", "in-listening-room");
     document.dispatchEvent(new Event("portfolio-3d-unavailable"));
   }, { once: true });
