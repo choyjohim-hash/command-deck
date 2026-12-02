@@ -50,6 +50,9 @@ function look(direction) {
 }
 
 function focusMonitor(link) {
+  if (link.dataset.monitorSection) {
+    link = monitorLinks.find((candidate) => candidate.hash === `#${link.dataset.monitorSection}`) || link;
+  }
   const centreX = link.offsetLeft + link.offsetWidth / 2;
   const centreY = link.offsetTop + link.offsetHeight / 2;
   const zoom = Math.min(5, roomView.clientWidth * 0.91 / link.offsetWidth,
@@ -69,11 +72,12 @@ function focusMonitor(link) {
 
 function paintScreen({ id, left, top, width, height }) {
   if (activeLink?.hash !== `#${id}`) return;
+  surface.dataset.monitorView = id;
   Object.assign(surface.style, {
     left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px`
   });
   if (!surface.hidden) return;
-  const section = document.getElementById(id);
+  const section = document.getElementById(activeLink.dataset.monitorSection || id);
   if (!sectionAnchor) {
     sectionAnchor = document.createComment("Monitor section");
     section.before(sectionAnchor);
@@ -117,7 +121,7 @@ function leaveMonitor() {
     sectionAnchor.replaceWith(content.firstElementChild);
     sectionAnchor = null;
   }
-  activeLink.classList.remove("screen-selected");
+  for (const link of monitorLinks) link.classList.remove("screen-selected");
   scene.classList.remove("is-zoomed");
   scene.inert = false;
   cameraControls.inert = false;

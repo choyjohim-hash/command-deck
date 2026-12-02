@@ -54,7 +54,7 @@ export function buildCommandDeck({ scene, box, texture, lamp, steel, black, pbr 
   fascia.position.set(0, 3.36, -8.856);
   scene.add(fascia);
 
-  furnishCommandDeck({ scene, box, texture, steel, black, timber, trim });
+  return furnishCommandDeck({ scene, box, texture, steel, black, timber, trim });
 }
 
 function furnishCommandDeck({ scene, box, texture, steel, black, timber, trim }) {
@@ -77,7 +77,15 @@ function furnishCommandDeck({ scene, box, texture, steel, black, timber, trim })
   const { x: wallX, z: wallZ, width: wallWidth } = wallCabinet;
   solid(wallWidth, 1.31, 0.11, wallX, 2.24, -8.82, powderCoat, 0.037);
   solid(wallWidth - 0.11, 1.20, 0.048, wallX, 2.24, -8.748, black);
-  graphic(wallWidth - 0.21, 1.05, wallX, 2.24, -8.721, texture(1320, 344, drawOverview));
+  const bezel = new MeshBasicMaterial({ color: 0x29423f });
+  box(wallWidth - 0.17, 1.09, 0.008, wallX, 2.24, -8.722, bezel, scene, 0.004);
+  const station = { id: "process-overview", title: "Process overview", w: wallWidth - 0.21, h: 1.05 };
+  const overview = texture(1320, 344, (c, w, h) => drawOverview(c, w, h, {
+    level: 55, reported: 55, label: "No active alarms", alarm: "clear"
+  }));
+  const display = graphic(station.w, station.h, wallX, 2.24, -8.715, overview);
+  display.userData.station = station;
+  display.userData.frame = bezel;
   solid(wallWidth, 0.64, 0.71, wallX, 0.43, wallZ, black);
   solid(wallWidth + 0.04, 0.075, 0.76, wallX, 0.78, wallZ, timber);
   solid(wallWidth - 0.16, 0.099, 0.62, wallX, 0.061, wallZ, rubber);
@@ -160,9 +168,18 @@ function furnishCommandDeck({ scene, box, texture, steel, black, timber, trim })
     box(0.018, 0.18, 0.42, benchX + 0.26, 1.17, benchZ + offset, powderCoat, scene, 0.013);
     box(0.019, 0.028, 0.045, benchX + 0.275, 1.22, benchZ + offset - 0.15, status, scene, 0.005);
   }
+
+  return {
+    display,
+    updateOverview(state) {
+      const { width, height } = overview.image;
+      drawOverview(overview.image.getContext("2d"), width, height, state);
+      overview.needsUpdate = true;
+    }
+  };
 }
 
-function drawOverview(c, w, h) {
+function drawOverview(c, w, h, state) {
   c.fillStyle = "#10201e";
   c.fillRect(0, 0, w, h);
   c.fillStyle = "#d3dacb";
@@ -170,20 +187,41 @@ function drawOverview(c, w, h) {
   c.fillText("PROCESS OVERVIEW", 49, 59);
   c.fillStyle = "#8dafa5";
   c.font = "19px monospace";
-  c.fillText("REFERENCE SCHEMATIC", 49, 91);
+  c.fillText("LIVE TANK SIMULATION", 49, 91);
   c.strokeStyle = "#394d48";
   c.strokeRect(24, 22, w - 48, h - 44);
   c.strokeStyle = "#83a69b";
   c.lineWidth = 3;
-  const vessels = [[180, "FEED"], [550, "BUFFER"], [920, "RETURN"]];
+  const vessels = [[82, "FEED"], [345, "BUFFER"], [608, "RETURN"]];
   for (const [i, [x, label]] of vessels.entries()) {
+    if (i === 1) {
+      const fill = 95 * state.level / 100;
+      c.fillStyle = "#477f77";
+      c.fillRect(x + 6, 242 - fill, 112, fill);
+    }
     c.beginPath(); c.roundRect(x, 147, 124, 101, 13); c.stroke();
     c.fillStyle = "#acc5ba";
     c.font = "23px monospace";
     c.fillText(label, x, 282);
     if (i === vessels.length - 1) continue;
-    c.beginPath(); c.moveTo(x + 124, 197); c.lineTo(x + 370, 197); c.stroke();
-    c.beginPath(); c.arc(x + 244, 197, 19, 0, Math.PI * 2); c.stroke();
-    c.beginPath(); c.moveTo(x + 317, 187); c.lineTo(x + 332, 197); c.lineTo(x + 317, 207); c.stroke();
+    c.beginPath(); c.moveTo(x + 124, 197); c.lineTo(x + 263, 197); c.stroke();
+    c.beginPath(); c.arc(x + 182, 197, 16, 0, Math.PI * 2); c.stroke();
+    c.beginPath(); c.moveTo(x + 220, 187); c.lineTo(x + 234, 197); c.lineTo(x + 220, 207); c.stroke();
   }
+  c.fillStyle = "#182c29";
+  c.fillRect(780, 42, 495, 260);
+  c.fillStyle = "#acc5ba";
+  c.font = "22px monospace";
+  c.fillText("TANK LEVEL", 815, 100);
+  c.fillText("REPORTED", 1055, 100);
+  c.fillStyle = "#dcf4ee";
+  c.font = "49px monospace";
+  c.fillText(`${state.level.toFixed(1)}%`, 815, 164);
+  c.fillText(`${state.reported.toFixed(1)}%`, 1055, 164);
+  c.fillStyle = state.alarm === "active" ? "#ffad96" : state.alarm === "acknowledged" ? "#f0bf6e" : "#a5d5bd";
+  c.font = "24px monospace";
+  c.fillText(state.label, 815, 232, 425);
+  c.font = "18px monospace";
+  c.fillStyle = "#91a9a3";
+  c.fillText("OPEN MONITOR  ↗", 815, 274);
 }

@@ -397,7 +397,8 @@ export function createRoom(onMaterialLoad) {
       box(3.81, 0.045, 0.052, side * 5.43, 4.744, z + 1.22, rib);
     }
   }
-  buildCommandDeck({ scene, box, texture, lamp, steel, black, pbr });
+  const { display: overview, updateOverview } = buildCommandDeck({ scene, box, texture, lamp, steel, black, pbr });
+  interactables.push(overview);
 
   interactables.push(buildOperatorDesk({ scene, box, texture, desk: workbench, steel, rib, rubber, redraw: onMaterialLoad }));
   interactables.push(buildPlantModel({ scene, box, location: modelStand, steel, rib, black }));
@@ -435,6 +436,7 @@ export function createRoom(onMaterialLoad) {
   }
   function updateTank(state) {
     liveMonitor(liveDisplay, state);
+    updateOverview(state);
     const run = controlCaps.get("run");
     const sensor = controlCaps.get("sensor");
     const alarm = controlCaps.get("acknowledge");
