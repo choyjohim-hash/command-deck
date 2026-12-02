@@ -9,7 +9,7 @@ import { findScanBones, poseAtCounter } from "./reception-pose.js";
 
 const facing = 2.40;
 const models = new URL("models/", document.baseURI);
-const modelUrl = new URL("receptionist.glb?v=scan", models).href;
+const modelUrl = new URL("receptionist.glb?v=scan-iu-tone", models).href;
 const decoderUrl = new URL("draco/", models).href;
 const speechUrl = new URL("reception-welcome.mp3", models).href;
 
