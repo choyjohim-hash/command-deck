@@ -15,6 +15,7 @@ https://commons.wikimedia.org/wiki/File:250718_Lee_Ji-eun_(%EC%9D%B4%EC%A7%80%EC
 Photo license: https://creativecommons.org/licenses/by/3.0/
 The long hair is MakeHuman long01 (CC0), adapted from the CharacterCreator export by fitting the mesh to the head and resizing and tinting the material.
 https://github.com/kblood/CharacterCreator/blob/master/LICENSE-NOTES.md
+The current receptionist.glb adds a Root/Neck/Head skin rig to that mesh and a skin normal map derived from the existing albedo. Its mesh geometry uses Draco compression.
 https://download.tuxfamily.org/makehuman/assets/1.1/base/skins/textures/young_lightskinned_female_diffuse.png
 https://www.makehumancommunity.org/about/license.html
 
