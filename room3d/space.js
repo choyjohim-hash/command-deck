@@ -162,6 +162,7 @@ export function createRoom(onMaterialLoad) {
   scene.background = new Color(0x08111e);
   scene.fog = new Fog(0x08111e, 14, 44);
   const interactables = [];
+  const drawers = [];
   const controlCaps = new Map();
   let liveDisplay;
   const loader = new TextureLoader();
@@ -330,7 +331,7 @@ export function createRoom(onMaterialLoad) {
   for (const height of [1.01, 4.27]) box(0.24, 0.16, 11.56, 7.17, height, windowZ, black);
   for (const z of [-8.79, -6.51, -4.25, -1.97, 0.31, 2.58]) box(0.18, 3.33, 0.095, 7.2, windowY, z, black);
   box(0.44, 0.085, 11.54, 7.13, 0.943, windowZ, steel);
-  const roomOptions = { scene, box, lamp, texture, pbr, interactables, redraw: onMaterialLoad };
+  const roomOptions = { scene, box, lamp, texture, pbr, interactables, drawers, redraw: onMaterialLoad };
   const { flute, lid } = buildListeningRoom({ ...roomOptions, photograph });
   buildTrophyRoom(roomOptions);
   const updatePool = buildPoolTerrace(roomOptions);
@@ -401,7 +402,7 @@ export function createRoom(onMaterialLoad) {
   const { display: overview, updateOverview } = buildCommandDeck({ scene, box, texture, lamp, steel, black, pbr });
   interactables.push(overview);
 
-  interactables.push(buildOperatorDesk({ scene, box, texture, desk: workbench, steel, rib, rubber, pbr, redraw: onMaterialLoad }));
+  interactables.push(buildOperatorDesk({ scene, box, texture, desk: workbench, steel, rib, rubber, pbr, interactables, drawers, redraw: onMaterialLoad }));
   interactables.push(buildPlantModel({ scene, box, location: modelStand, steel, rib, black }));
 
   for (const station of stations) {
@@ -448,5 +449,5 @@ export function createRoom(onMaterialLoad) {
     alarm.lampMaterial.color.setHex(state.alarm === "active" ? 0xff805f
       : state.alarm === "acknowledged" ? 0xffc482 : 0x8bb0bf);
   }
-  return { scene, interactables, updateTank, updatePool, doors, flute, lid };
+  return { scene, interactables, drawers, updateTank, updatePool, doors, flute, lid };
 }

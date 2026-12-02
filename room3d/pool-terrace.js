@@ -1,4 +1,5 @@
-import { CatmullRomCurve3, DoubleSide, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, TubeGeometry, Vector3, Vector4 } from "three";
+import { CatmullRomCurve3, DoubleSide, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, TubeGeometry, Vector3, Vector4 } from "three";
+import { Reflector } from "three/addons/objects/Reflector.js";
 import { makePoolParticles } from "./pool-particles.js";
 
 export const poolTerrace = {
@@ -90,14 +91,19 @@ export function buildPoolTerrace({ scene, box, lamp, pbr, texture, interactables
     box(0.22, 0.092, depth + 0.22, x + side * width / 2, 0.024, z, coping, scene, 0.016);
     box(width - 0.14, 0.092, 0.22, x, 0.024, z + side * depth / 2, coping, scene, 0.016);
   }
-  const water = new ShaderMaterial({
-    transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true,
-    uniforms: { seconds: clock, waves: { value: waves } },
+  const waterShader = {
+    uniforms: {
+      ...Reflector.ReflectorShader.uniforms,
+      seconds: clock, waves: { value: waves }, hasReflection: { value: false }
+    },
     vertexShader: `
+      uniform mat4 textureMatrix;
       varying vec2 poolUV;
       varying vec3 world;
+      varying vec4 reflection;
       void main() {
         poolUV = uv;
+        reflection = textureMatrix * vec4(position, 1.);
         world = (modelMatrix * vec4(position, 1.)).xyz;
         gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.);
       }
@@ -105,8 +111,11 @@ export function buildPoolTerrace({ scene, box, lamp, pbr, texture, interactables
     fragmentShader: `
       uniform float seconds;
       uniform vec4 waves[8];
+      uniform sampler2D tDiffuse;
+      uniform bool hasReflection;
       varying vec2 poolUV;
       varying vec3 world;
+      varying vec4 reflection;
       void main() {
         vec2 p = poolUV * vec2(13., 8.);
         float a = sin(dot(p, vec2(2.5, 1.9)) + seconds * .91);
@@ -125,23 +134,61 @@ export function buildPoolTerrace({ scene, box, lamp, pbr, texture, interactables
           wakeSlope += offset / max(distanceToStroke, .06) * rings * envelope * .135;
           wakeGlint += max(rings, 0.) * envelope;
         }
-        vec3 n = normalize(vec3(.045 * (a - b) + wakeSlope.x, 1., .051 * (c + b) + wakeSlope.y));
+        vec2 capillary = vec2(sin(dot(world.xz, vec2(28., 15.)) - seconds * 2.2),
+          cos(dot(world.xz, vec2(-14., 25.)) + seconds * 2.7)) * .012;
+        vec2 slope = vec2(.035 * (a - b), .041 * (c + b)) + wakeSlope + capillary;
+        vec3 n = normalize(vec3(slope.x, 1., slope.y));
         if (!gl_FrontFacing) n = -n;
         vec3 eye = normalize(cameraPosition - world);
-        float grazing = pow(1. - max(dot(n, eye), 0.), 4.);
-        float ripples = pow(clamp((a + b + c + 2.) * .23, 0., 1.), 4.);
-        float lamp = exp(-9. * abs(poolUV.y - .61)) * (.47 + .53 * c * c);
-        vec3 color = mix(vec3(.035, .26, .32), vec3(.028, .10, .19), grazing);
-        color += ripples * vec3(.07, .18, .17) + lamp * vec3(.105, .075, .039);
-        color += min(wakeGlint, 1.) * vec3(.08, .18, .21);
-        gl_FragColor = gl_FrontFacing ? vec4(color, .81 + grazing * .16)
-          : vec4(mix(vec3(.04, .30, .36), color * .74, grazing), .34 + .44 * grazing);
+        float facing = max(dot(n, eye), 0.);
+        float fresnel = .0204 + .9796 * pow(1. - facing, 5.);
+        float transmittedY = max(.40, abs(refract(-eye, n, .75).y));
+        float waterPath = 1. / transmittedY;
+        float absorption = 1. - exp(-.19 * waterPath);
+        vec3 scatter = vec3(.017, .109, .136);
+        vec3 reflected = vec3(.012, .036, .058);
+        if (gl_FrontFacing && hasReflection) {
+          vec2 uv = reflection.xy / reflection.w;
+          vec2 uvOffset = slope * vec2(.16, .25);
+          vec2 sampleUV = clamp(uv + uvOffset, vec2(.01), vec2(.99));
+          vec2 blur = vec2(.0024, .0016);
+          reflected = texture2D(tDiffuse, sampleUV).rgb * .60
+            + texture2D(tDiffuse, sampleUV + blur).rgb * .20
+            + texture2D(tDiffuse, sampleUV - blur).rgb * .20;
+          reflected *= vec3(.81, .94, .98);
+        }
+        float edge = min(min(poolUV.x, 1. - poolUV.x) * 1.7, min(poolUV.y, 1. - poolUV.y));
+        float glint = min(wakeGlint, 1.) * .12 + exp(-edge * 105.) * .028;
+        float opacity = fresnel + (1. - fresnel) * absorption;
+        vec3 color = (reflected * fresnel + scatter * absorption * (1. - fresnel)) / opacity;
+        if (!gl_FrontFacing) {
+          float reflectBack = 1. - smoothstep(.61, .72, facing);
+          opacity = mix(.16, .68, reflectBack);
+          color = mix(scatter, vec3(.022, .19, .215), reflectBack);
+        }
+        gl_FragColor = vec4(color + vec3(.6, .92, 1.) * glint, opacity);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
     `
+  };
+  const surface = new Reflector(new PlaneGeometry(width - 0.12, depth - 0.12), {
+    shader: waterShader, textureWidth: 440, textureHeight: 248, multisample: 0, clipBias: 0.002
   });
-  const surface = new Mesh(new PlaneGeometry(width - 0.12, depth - 0.12), water);
+  const water = surface.material;
+  Object.assign(water, { transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true });
+  water.uniforms.seconds = clock;
+  water.uniforms.waves.value = waves;
+  const captureReflection = surface.onBeforeRender;
+  let lastCapture = -Infinity;
+  surface.onBeforeRender = function (renderer, worldScene, camera) {
+    if (camera.parent !== scene || camera.position.y < basin.waterY + .035) return;
+    const now = performance.now();
+    if (!renderer.extensions.has("EXT_color_buffer_float") || now - lastCapture < 48) return;
+    captureReflection.call(this, renderer, worldScene, camera);
+    lastCapture = now;
+    water.uniforms.hasReflection.value = true;
+  };
   surface.rotation.x = -Math.PI / 2;
   surface.position.set(x, basin.waterY, z);
   scene.add(surface);

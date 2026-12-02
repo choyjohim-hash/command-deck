@@ -1,5 +1,6 @@
 import { CylinderGeometry, ExtrudeGeometry, Mesh, MeshStandardMaterial, Shape } from "three";
 import { architecturalGlass } from "./architectural-materials.js";
+import { buildDrawer } from "./drawers.js";
 
 export function buildExhibitCase({ box, parent, veneer, frame, base, fabric, light }) {
   const blackenedMetal = new MeshStandardMaterial({ color: 0x252624, metalness: 0.52, roughness: 0.42 });
@@ -37,15 +38,18 @@ export function buildExhibitCase({ box, parent, veneer, frame, base, fabric, lig
   box(0.014, 0.003, 0.003, 0.625, 1.19, 0.521, blackenedMetal, parent);
 }
 
-export function buildFluteCase({ box, cabinet, lid, wood, metal, dark, fabric, light }) {
+export function buildFluteCase({ box, cabinet, lid, wood, metal, dark, fabric, light, interactables, drawers }) {
   const glass = architecturalGlass({ roughness: 0.12 });
   box(4.21, 0.084, 0.83, 0, -0.839, -0.014, dark, cabinet, 0.020);
-  box(4.19, 0.624, 0.815, 0, -0.46, -0.021, wood, cabinet, 0.037).castShadow = true;
+  box(4.19, 0.624, 0.075, 0, -0.46, -0.385, wood, cabinet, 0.024).castShadow = true;
+  box(4.19, 0.242, 0.815, 0, -0.641, -0.021, wood, cabinet, 0.019).castShadow = true;
+  for (const x of [-2.043, -0.657, 0.657, 2.043]) {
+    box(0.047, 0.375, 0.815, x, -0.333, -0.021, wood, cabinet, 0.010).castShadow = true;
+  }
   box(4.21, 0.044, 0.848, 0, -0.134, -0.017, wood, cabinet, 0.017);
-  for (const x of [-1.32, 0, 1.32]) {
-    box(1.295, 0.108, 0.016, x, -0.35, 0.393, dark, cabinet, 0.008);
-    box(1.281, 0.100, 0.026, x, -0.35, 0.403, wood, cabinet, 0.008);
-    box(0.20, 0.011, 0.019, x, -0.361, 0.423, metal, cabinet, 0.005);
+  for (const [x, title, contents] of [[-1.35, "sheet music", "music"], [0, "flute care kit", "care"], [1.35, "practice notes", "notes"]]) {
+    buildDrawer({ box, parent: cabinet, drawers, interactables, x, y: -0.333, z: 0.398,
+      width: 1.253, height: 0.345, depth: 0.64, front: wood, handle: metal, title, contents });
   }
   box(3.98, 0.075, 0.83, 0, -0.05, 0, dark, cabinet, 0.025);
   box(3.83, 0.029, 0.705, 0, 0.014, 0, fabric, cabinet, 0.009).receiveShadow = true;

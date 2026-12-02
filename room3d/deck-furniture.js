@@ -3,10 +3,11 @@ import {
   MeshBasicMaterial, MeshStandardMaterial, Shape, TubeGeometry, Vector3
 } from "three";
 import { installFurniture } from "./furniture-assets.js";
+import { buildDrawer } from "./drawers.js";
 
 export const chairFootprints = [0.12, -4.36].map((z) => ({ x: 4.13, z, width: 0.87, depth: 0.94 }));
 
-export function buildOperatorDesk({ scene, box, texture, desk, steel, rib, rubber, pbr, redraw }) {
+export function buildOperatorDesk({ scene, box, texture, desk, steel, rib, rubber, pbr, interactables, drawers, redraw }) {
   const console = new Group();
   console.position.set(desk.x, 0, desk.z);
   console.rotation.y = -Math.PI / 2;
@@ -44,6 +45,16 @@ export function buildOperatorDesk({ scene, box, texture, desk, steel, rib, rubbe
   const inset = new MeshStandardMaterial({ color: 0x9ba4a9, map: slat, bumpMap: slat, bumpScale: 0.009, roughness: 0.73 });
   box(desk.depth - 0.24, 0.09, 0.58, 0, 0.909, -0.45, rib, console, 0.019);
   for (const offset of [-4.9, -2.2, 0.58, 3.3, 4.95]) {
+    if (offset === 4.95 || offset === 0.58) {
+      for (const x of [-0.315, 0.315]) box(0.059, 0.74, 0.91, offset + x, 0.51, -0.20, rib, console, 0.015).castShadow = true;
+      for (const y of [0.164, 0.845]) box(0.63, 0.061, 0.90, offset, y, -0.20, rib, console, 0.015);
+      box(0.64, 0.68, 0.044, offset, 0.51, -0.635, rib, console, 0.01);
+      buildDrawer({ box, parent: console, drawers, interactables, x: offset, y: 0.660, z: 0.269,
+        width: 0.556, height: 0.280, depth: 0.69, front: rib, handle: steel, title: "operator logbook", contents: "notes" });
+      buildDrawer({ box, parent: console, drawers, interactables, x: offset, y: 0.351, z: 0.269,
+        width: 0.556, height: 0.306, depth: 0.69, front: inset, handle: steel, title: "instrument kit", contents: "cables" });
+      continue;
+    }
     const cabinet = box(0.69, 0.74, 0.91, offset, 0.51, -0.20, rib, console, 0.032);
     cabinet.castShadow = cabinet.receiveShadow = true;
     box(0.61, 0.64, 0.035, offset, 0.50, 0.264, rubber, console, 0.012);

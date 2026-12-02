@@ -31,7 +31,7 @@ function startExperience() {
   const root = document.documentElement;
   RectAreaLightUniformsLib.init();
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-  const { scene, interactables, updateTank, updatePool, doors, flute, lid } = createRoom(() => { dirty = true; });
+  const { scene, interactables, drawers, updateTank, updatePool, doors, flute, lid } = createRoom(() => { dirty = true; });
   const doorsByLocation = [
     { id: "lounge", geometry: doors.lounge, threshold: listeningRoom.threshold, axis: "z", across: "x", center: 0, room: listeningRoom },
     { id: "trophy", geometry: doors.trophy, threshold: trophyRoom.threshold, axis: "x", across: "z", center: trophyRoom.center, room: trophyRoom },
@@ -199,6 +199,7 @@ function startExperience() {
       if (object.userData.ladder) return currentRoom === "pool" && distance < 4.1;
       if (swimming) return false;
       if (object.userData.door) return distance <= 4.2;
+      if (object.userData.drawer && distance > 7.5) return false;
       if (object.userData.flute && distance > 8.4) return false;
       return doorsByLocation.every(({ threshold, axis, across, center, geometry }) => {
         const viewerSide = camera.position[axis] - threshold;
@@ -215,6 +216,7 @@ function startExperience() {
     const data = object?.userData;
     if (data?.door) return doorFor(data.door).open ? "Close door" : "Open door";
     if (data?.ladder) return swimming ? "Climb out" : "Climb in";
+    if (data?.drawer) return `${data.drawer.open ? "Close" : "Open"} ${data.drawer.title} drawer`;
     if (data?.flute) return "Pick up platinum flute";
     if (data?.exhibit) return data.exhibit.title;
     return data?.station?.title ?? data?.control?.title ?? data?.music?.title ?? "";
@@ -251,6 +253,13 @@ function startExperience() {
     if (holdingFlute) return;
     if (object?.userData.ladder) climbLadder();
     if (object?.userData.ladder || swimming) return;
+    const drawer = object?.userData.drawer;
+    if (drawer) {
+      drawer.open = !drawer.open;
+      highlight(object);
+      dirty = true;
+      return;
+    }
     if (object?.userData.exhibit) {
       setPlaying(false);
       if (locked()) document.exitPointerLock();
@@ -479,6 +488,11 @@ function startExperience() {
       return;
     }
     if (!playing) return;
+    if (event.code === "KeyE" && !event.repeat && !flight && selected?.userData.drawer) {
+      event.preventDefault();
+      activate(selected);
+      return;
+    }
     if (event.code === "Escape" && !locked()) {
       setPlaying(false);
       enter.focus();
@@ -718,6 +732,20 @@ function startExperience() {
       door.geometry.setProgress(door.progress);
       dirty = true;
     }
+    let drawerSettled = false;
+    for (const state of drawers) {
+      const target = Number(state.open);
+      if (state.progress === target) continue;
+      const step = motion.matches ? 1 : Math.min(frameSeconds, 0.2) * 2.6;
+      state.progress += clamp(target - state.progress, -step, step);
+      const slide = state.progress ** 2 * (3 - 2 * state.progress);
+      state.drawer.position.z = state.z + state.depth * 0.84 * slide;
+      drawerSettled ||= state.progress === target;
+      dirty = true;
+    }
+    if (drawerSettled) scene.traverse((object) => {
+      if (object.isLight && object.castShadow) object.shadow.needsUpdate = true;
+    });
     const lidTarget = holdingFlute ? -1.17 : 0;
     if (lid.rotation.x !== lidTarget) {
       const step = motion.matches ? 1.17 : elapsed * 5;

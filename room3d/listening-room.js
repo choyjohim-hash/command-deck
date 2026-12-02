@@ -5,6 +5,7 @@ import {
 import { installAreaLight, installShadowLight } from "./architectural-lighting.js";
 import { installFurniture } from "./furniture-assets.js";
 import { buildAudioHousing, buildFluteCase } from "./museum-furniture.js";
+import { buildDrawer } from "./drawers.js";
 
 export const listeningRoom = {
   threshold: 9.15, doorHalfWidth: 2.25, halfWidth: 5.95, end: 18.2,
@@ -16,7 +17,7 @@ const casework = { x: 0, z: 17.34, width: 4.35, depth: 0.94 };
 const consoleDesk = { x: 3.86, z: 15.76, width: 2.68, depth: 0.94 };
 export const loungeFurniture = [sofa, casework, consoleDesk];
 
-export function buildListeningRoom({ scene, box, lamp, texture, photograph, pbr, interactables, redraw }) {
+export function buildListeningRoom({ scene, box, lamp, texture, photograph, pbr, interactables, drawers, redraw }) {
   const surface = (color, roughness = 0.82) => new MeshStandardMaterial({ color, roughness });
   const lacquer = surface(0x191323);
   const plum = pbr("concrete", { color: 0x533c49, roughness: 1, relief: 0.4, repeats: [2.4, 1.6] });
@@ -178,8 +179,8 @@ export function buildListeningRoom({ scene, box, lamp, texture, photograph, pbr,
   const lid = new Group();
   lid.position.set(0, 0.27, -0.413);
   caseBase.add(lid);
-  buildFluteCase({ box, cabinet: caseBase, lid, wood, metal: brass, dark: lacquer, fabric: violet, light: warmGlow });
-  label(caseBase, "PLATINUM FLUTE", 1.57, 0.126, 0, -0.216, 0.444, "#f7d6ab");
+  buildFluteCase({ box, cabinet: caseBase, lid, wood, metal: brass, dark: lacquer, fabric: violet, light: warmGlow, interactables, drawers });
+  label(caseBase, "PLATINUM FLUTE", 1.57, 0.101, 0, -0.095, 0.444, "#f7d6ab");
   const flute = buildFlute(caseBase, platinum, brass);
   const pickup = box(4.05, 0.47, 0.79, 0, 0.045, 0.08,
     new MeshBasicMaterial({ visible: false }), caseBase);
@@ -187,13 +188,15 @@ export function buildListeningRoom({ scene, box, lamp, texture, photograph, pbr,
   interactables.push(pickup);
 
   const consoleFace = faceRoom(consoleDesk.x, 1.13, consoleDesk.z);
-  box(2.65, 0.545, 0.85, 0, -0.694, -0.03, wood, consoleFace, 0.031).castShadow = true;
+  box(2.65, 0.545, 0.08, 0, -0.694, -0.42, wood, consoleFace, 0.018).castShadow = true;
+  for (const x of [-1.29, 0, 1.29]) {
+    box(0.065, 0.545, 0.85, x, -0.694, -0.03, wood, consoleFace, 0.015).castShadow = true;
+  }
   box(2.68, 0.064, 0.92, 0, -0.388, -0.015, wood, consoleFace, 0.014);
   box(2.48, 0.12, 0.69, 0, -1.016, -0.037, lacquer, consoleFace, 0.016);
-  for (const x of [-0.645, 0.645]) {
-    box(1.279, 0.462, 0.029, x, -0.686, 0.405, lacquer, consoleFace, 0.008);
-    box(1.252, 0.44, 0.029, x, -0.686, 0.413, wood, consoleFace, 0.008);
-    box(0.216, 0.014, 0.022, x, -0.535, 0.441, brass, consoleFace, 0.006);
+  for (const [x, title, contents] of [[-0.645, "listening notes", "music"], [0.645, "audio accessories", "cables"]]) {
+    buildDrawer({ box, parent: consoleFace, drawers, interactables, x, y: -0.686, z: 0.413,
+      width: 1.21, height: 0.44, depth: 0.66, front: wood, handle: brass, title, contents });
   }
   buildAudioHousing({ box, parent: consoleFace, metal: brass, dark: lacquer, inner: charcoal });
   label(consoleFace, "SOUNDTRACK", 1.38, 0.14, 0, 0.143, 0.195);
