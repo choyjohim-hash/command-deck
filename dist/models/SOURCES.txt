@@ -15,8 +15,18 @@ https://commons.wikimedia.org/wiki/File:250718_Lee_Ji-eun_(%EC%9D%B4%EC%A7%80%EC
 Photo license: https://creativecommons.org/licenses/by/3.0/
 The long hair is MakeHuman long01 (CC0), adapted from the CharacterCreator export by fitting the mesh to the head and resizing and tinting the material.
 https://github.com/kblood/CharacterCreator/blob/master/LICENSE-NOTES.md
-The current receptionist.glb adds a Root/Neck/Head skin rig to that mesh and a skin normal map derived from the existing albedo. Its mesh geometry uses Draco compression.
+The earlier Mei-based receptionist used an added Root/Neck/Head skin rig and a skin normal map derived from its albedo.
 https://download.tuxfamily.org/makehuman/assets/1.1/base/skins/textures/young_lightskinned_female_diffuse.png
 https://www.makehumancommunity.org/about/license.html
 
 The operator console, audio console, trophy vitrines and flute display case were built in Three.js for this site.
+
+Receptionist scan: Sophia Animated 003, by Renderpeople, CC BY 4.0.
+https://sketchfab.com/3d-models/sophia-animated-003-animated-3d-woman-dc448c3be0e74f96a55fb475a13433cf
+https://creativecommons.org/licenses/by/4.0/
+ARKit facial rig adaptation from VideoIntoBlenderModel:
+https://github.com/s0ck3t/VideoIntoBlenderModel
+This tour adjusts the hairstyle, atlas colours, materials and arm pose, retains the facial shapes used by the tour, and converts the asset to Draco-compressed glTF.
+Greeting audio generated with Kokoro. Mouth cues derived from that recording with Rhubarb Lip Sync.
+https://github.com/thewh1teagle/kokoro-onnx
+https://github.com/DanielSWolf/rhubarb-lip-sync

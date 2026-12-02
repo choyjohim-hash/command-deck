@@ -1,15 +1,17 @@
 import React, { Component, Suspense, useLayoutEffect, useMemo } from "react";
 import { createRoot, useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei/core/Gltf.js";
-import { Box3, Group, MathUtils, MeshPhysicalMaterial, MeshStandardMaterial, PointLight, ShaderChunk, Vector3 } from "three";
+import { Box3, Euler, Group, MathUtils, MeshPhysicalMaterial, MeshStandardMaterial, PointLight, Quaternion, ShaderChunk, Vector3 } from "three";
 import { staff } from "./receptionist.js";
 import { installShadowLight } from "./architectural-lighting.js";
+import { greeting, greetingPose, speechTargets } from "./reception-dialogue.js";
+import { findScanBones, poseAtCounter } from "./reception-pose.js";
 
-const greeting = "Welcome to Command Deck.";
 const facing = 2.40;
 const models = new URL("models/", document.baseURI);
-const modelUrl = new URL("receptionist.glb?v=desk-rig", models).href;
+const modelUrl = new URL("receptionist.glb?v=scan", models).href;
 const decoderUrl = new URL("draco/", models).href;
+const speechUrl = new URL("reception-welcome.mp3", models).href;
 
 function physicalMaterial(source) {
   if (source.isMeshPhysicalMaterial) return source.clone();
@@ -76,6 +78,8 @@ function lightDesk(group) {
 }
 
 function prepareCharacter(asset) {
+  const bones = findScanBones(asset);
+  poseAtCounter(bones);
   const bounds = new Box3().setFromObject(asset, true);
   const centre = bounds.getCenter(new Vector3());
   const figure = new Group();
@@ -86,7 +90,7 @@ function prepareCharacter(asset) {
   figure.add(asset);
   const materials = new Map();
   const eyelids = [];
-  const jaws = [];
+  const mouth = [];
   const part = ({ name }) => name.toLowerCase().replace(/[^a-z]/g, "");
   asset.traverse((object) => {
     if (!object.isMesh) return;
@@ -104,23 +108,23 @@ function prepareCharacter(asset) {
     for (const [morphName, index] of Object.entries(object.morphTargetDictionary ?? {})) {
       const key = part({ name: morphName });
       if (/^(eye)?blink(left|right|l|r)?$/.test(key)) eyelids.push({ object, index });
-      if (key === "jawopen") jaws.push({ object, index });
+      const channel = speechTargets.findIndex((name) => name.toLowerCase() === key);
+      if (channel !== -1) mouth.push({ object, index, channel });
     }
-  });
-  const bones = new Map();
-  asset.traverse((object) => {
-    if (object.isBone) bones.set(part(object), object);
   });
   const joints = [
     { bone: bones.get("neck"), share: .36 },
     { bone: bones.get("head"), share: .64 },
   ].filter(({ bone }) => bone);
   if (joints.length === 1) joints[0].share = 1;
-  return { figure, joints, eyelids, jaws, materials };
+  for (const joint of joints) joint.rest = joint.bone.quaternion.clone();
+  return { figure, joints, eyelids, mouth, materials };
 }
 
-function animateCharacter({ figure, joints, eyelids, jaws }, bridge, key) {
+function animateCharacter({ figure, joints, eyelids, mouth }, bridge, key, audio) {
   const aim = new Vector3();
+  const angles = new Euler(0, 0, 0, "YXZ");
+  const turn = new Quaternion();
   const clamp = MathUtils.clamp;
   const blinkAt = () => 3 + Math.random() * 2;
   let nextBlink = blinkAt();
@@ -128,9 +132,10 @@ function animateCharacter({ figure, joints, eyelids, jaws }, bridge, key) {
   let pitch = 0;
   let yaw = 0;
   let lastBlink = 0;
-  let lastJaw = 0;
   let approached = false;
   let greetedAt = -Infinity;
+  let audioBlocked = false;
+  let attempt = 0;
   const caption = document.querySelector(".reception-greeting");
   return (delta) => {
     const { camera, inReception, active, time, reducedMotion } = bridge.frame;
@@ -141,12 +146,16 @@ function animateCharacter({ figure, joints, eyelids, jaws }, bridge, key) {
       && distance < (approached ? 2.85 : 2.35);
     if (nearDesk && !approached) {
       greetedAt = time;
-      if ("speechSynthesis" in window && "SpeechSynthesisUtterance" in window) {
-        const line = new SpeechSynthesisUtterance(greeting);
-        line.lang = "en-GB";
-        line.rate = .94;
-        window.speechSynthesis.speak(line);
-      }
+      audioBlocked = false;
+      audio.currentTime = 0;
+      const playback = ++attempt;
+      audio.play().catch(() => {
+        if (attempt === playback) audioBlocked = true;
+      });
+    }
+    if (!nearDesk && approached) {
+      attempt++;
+      audio.pause();
     }
     approached = nearDesk;
     const text = nearDesk && time - greetedAt < 4.7 ? greeting : "";
@@ -167,7 +176,10 @@ function animateCharacter({ figure, joints, eyelids, jaws }, bridge, key) {
     if (Math.abs(nextPitch - pitch) > .001 || Math.abs(nextYaw - yaw) > .001) {
       pitch = nextPitch;
       yaw = nextYaw;
-      for (const { bone, share } of joints) bone.rotation.set(pitch * share, yaw * share, 0, "YXZ");
+      for (const { bone, rest, share } of joints) {
+        turn.setFromEuler(angles.set(pitch * share, yaw * share, 0, "YXZ"));
+        bone.quaternion.copy(rest).multiply(turn);
+      }
       changed = true;
     }
 
@@ -182,12 +194,13 @@ function animateCharacter({ figure, joints, eyelids, jaws }, bridge, key) {
         changed = true;
       }
     }
-    if (jaws.length) {
-      const spoken = time - greetedAt;
-      const jaw = nearDesk && spoken < 1.75 ? Math.max(0, Math.sin(spoken * 22)) * .32 : 0;
-      if (jaw !== lastJaw) {
-        for (const { object, index } of jaws) object.morphTargetInfluences[index] = jaw;
-        lastJaw = jaw;
+    if (mouth.length) {
+      const spoken = audioBlocked ? time - greetedAt : audio.currentTime;
+      const pose = nearDesk ? greetingPose(spoken) : [];
+      for (const { object, index, channel } of mouth) {
+        const weight = pose[channel] ?? 0;
+        if (object.morphTargetInfluences[index] === weight) continue;
+        object.morphTargetInfluences[index] = weight;
         changed = true;
       }
     }
@@ -210,18 +223,24 @@ function Receptionist({ bridge }) {
     group.add(character.figure);
     return { group, key };
   }, [character]);
-  const tick = useMemo(() => animateCharacter(character, bridge, desk.key), [character, bridge, desk]);
+  const audio = useMemo(() => new Audio(), []);
+  const tick = useMemo(() => animateCharacter(character, bridge, desk.key, audio), [character, bridge, desk, audio]);
   useLayoutEffect(() => {
+    audio.preload = "auto";
+    audio.src = speechUrl;
     bridge.scene.add(desk.group);
     bridge.desk = desk;
     bridge.redraw();
     return () => {
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
       bridge.desk = undefined;
       bridge.scene.remove(desk.group);
       desk.key.shadow.dispose();
       for (const material of character.materials.values()) material.dispose();
     };
-  }, [bridge, desk, character]);
+  }, [bridge, desk, character, audio]);
   useFrame((_, delta) => {
     if (bridge.frame) tick(delta);
   }, 1);
