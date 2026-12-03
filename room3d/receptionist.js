@@ -9,7 +9,7 @@ export const staff = { x: -8.03, z: -11.87, width: .36, depth: .60 };
 const media = new URL("models/", document.baseURI);
 const atlasUrl = new URL("receptionist-portrait.webp?v=iu-inspired", media);
 const turntableUrl = new URL("receptionist-turntable.webp", media);
-const speechUrl = new URL("reception-intro.mp3", media);
+const speechUrl = new URL("reception-intro-younger.mp3", media);
 
 function drawBadge(context) {
   context.save();
