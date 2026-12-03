@@ -42,9 +42,14 @@ export function makeArchitecturalRenderer(renderer, scene, camera) {
   composer.addPass(output);
   let available = true;
   let slowFrames = 0;
+  let pixelRatio = renderer.getPixelRatio();
 
   return {
-    resize(width, height) {
+    resize(width, height, ratio) {
+      if (ratio !== pixelRatio) {
+        pixelRatio = ratio;
+        composer.setPixelRatio(ratio);
+      }
       composer.setSize(width, height);
       const scale = Math.min(0.74, 720 / Math.max(width, height));
       ambient.setSize(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));

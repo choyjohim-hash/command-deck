@@ -58,7 +58,6 @@ function startExperience() {
   const fluteLight = new PointLight(0xffe8fa, 0, 2.25);
   fluteLight.position.set(-0.37, 0.38, -0.38);
   camera.add(fluteLight);
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1));
   renderer.toneMapping = AgXToneMapping;
   renderer.toneMappingExposure = 1.19;
   renderer.shadowMap.type = PCFShadowMap;
@@ -66,6 +65,10 @@ function startExperience() {
   let architecturalRenderer;
   let firstFrame = false;
   let firstFrameCost = 0;
+  let sharpAfter = Infinity;
+  let pixelRatioLimit = 1;
+  let slowDraws = 0;
+  let lastDraw = -Infinity;
   let upgradePending = false;
   let warmupTimer;
   let warmupIdle;
@@ -737,11 +740,15 @@ function startExperience() {
   }
 
   const resize = () => {
-    if (!canvas.clientWidth || !canvas.clientHeight) return;
-    camera.aspect = canvas.clientWidth / canvas.clientHeight;
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    if (!width || !height) return;
+    camera.aspect = width / height;
     camera.updateProjectionMatrix();
-    renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
-    architecturalRenderer?.resize(canvas.clientWidth, canvas.clientHeight);
+    const pixelBudget = architecturalRenderer ? 2_800_000 : 3_400_000;
+    const ratio = Math.max(1, Math.min(pixelRatioLimit, Math.sqrt(pixelBudget / (width * height))));
+    renderer.setDrawingBufferSize(width, height, ratio);
+    architecturalRenderer?.resize(width, height, ratio);
     if (station) {
       const pose = screenPose(station);
       if (flight) flight.destination = pose;
@@ -811,7 +818,6 @@ function startExperience() {
       }
       reflections = makeReflections(renderer, scene);
       renderer.shadowMap.enabled = true;
-      renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
       architecturalRenderer = makeArchitecturalRenderer(renderer, scene, camera);
       resize();
     }
@@ -831,9 +837,11 @@ function startExperience() {
     const frameSeconds = (time - (previousTime || time)) / 1000;
     const elapsed = Math.min(0.05, frameSeconds);
     previousTime = time;
+    let movingDoor = false;
     for (const door of doorsByLocation) {
       const target = Number(door.open);
       if (door.progress === target) continue;
+      movingDoor = true;
       const step = motion.matches ? 1 : (door.id === "reception" ? elapsed * 3.3 : frameSeconds * 2.6);
       door.progress += clamp(target - door.progress, -step, step);
       door.geometry.setProgress(door.progress);
@@ -862,6 +870,22 @@ function startExperience() {
     }
     if (playing && !flight && (keys.size || velocity.lengthSq() || swimming)) move(elapsed, Math.min(0.25, frameSeconds));
     const poolVisible = root.classList.contains("deck-tour");
+    if (poolVisible && !movingDoor && !flight && !transferring) {
+      if (time >= sharpAfter) {
+        sharpAfter = Infinity;
+        // Keep startup light, then use a crisp buffer even on high-DPI displays.
+        pixelRatioLimit = Math.min(2, Math.max(1.25, devicePixelRatio));
+        resize();
+      } else if (playing && time - lastDraw <= frameSeconds * 1000 + 1) {
+        const slow = frameSeconds > .034 && frameSeconds < .18;
+        slowDraws = slow ? slowDraws + 1 : Math.max(0, slowDraws - 2);
+        if (slowDraws === 10 && renderer.getPixelRatio() > 1) {
+          pixelRatioLimit = Math.max(1, renderer.getPixelRatio() - .25);
+          slowDraws = 0;
+          resize();
+        }
+      } else slowDraws = 0;
+    }
     const inReception = currentRoom === "reception";
     const atEntrance = inReception || currentRoom === "outside";
     receptionist.update(camera.position, atEntrance, poolVisible && inReception && !flight, time, motion.matches);
@@ -895,8 +919,10 @@ function startExperience() {
     const renderStarted = performance.now();
     if (architecturalRenderer) architecturalRenderer.render(playing || !!flight || transferring, elapsed, atEntrance);
     else renderer.render(scene, camera);
+    lastDraw = time;
     if (!firstFrame) {
       firstFrame = true;
+      sharpAfter = time + 380;
       // Use the slower of the draw and the next paint to choose the graphics tier.
       firstFrameCost = performance.now() - renderStarted > 180 ? 181 : -time;
       document.dispatchEvent(new Event("portfolio-first-frame"));
