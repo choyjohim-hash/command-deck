@@ -10,6 +10,12 @@ export function findWalkPath(start, finish, walkable) {
     return true;
   };
 
+  if (clear(start, finish)) {
+    const path = new CurvePath();
+    path.add(new LineCurve3(start, finish));
+    return path;
+  }
+
   const cell = 0.32;
   const visited = new Set(["0,0"]);
   const queue = [{ i: 0, j: 0, position: start, parent: null }];

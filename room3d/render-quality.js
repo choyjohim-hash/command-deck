@@ -55,7 +55,7 @@ export function makeArchitecturalRenderer(renderer, scene, camera) {
       ambient.setSize(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
       reflections.resize(width, height);
     },
-    render(moving, frameTime, inReception) {
+    render(moving, frameTime, inReception, transitioning) {
       if (!available) {
         direct();
         return;
@@ -67,7 +67,7 @@ export function makeArchitecturalRenderer(renderer, scene, camera) {
       }
       if (!moving) slowFrames = 0;
       else if (frameTime > 0.034) slowFrames += 1;
-      ambient.enabled = !moving || slowFrames < 3;
+      ambient.enabled = !transitioning && (!moving || slowFrames < 3);
       reflections.update(ambient.enabled);
       try {
         composer.render(0);

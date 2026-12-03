@@ -72,7 +72,9 @@ function startExperience() {
   let upgradePending = false;
   let warmupTimer;
   let warmupIdle;
-  let deckPrepared = false;
+  const preparedDoorViews = new Set();
+  let transitionUntil = 0;
+  let restoreEffects = false;
   const localLights = [];
   scene.updateMatrixWorld(true);
   scene.traverse((object) => {
@@ -768,10 +770,24 @@ function startExperience() {
   root.classList.add("room-3d");
   destinations.hidden = false;
   updateRoomLabel();
-  function prepareDeck() {
-    if (deckPrepared || warmupTimer !== undefined || warmupIdle !== undefined) return;
+  function prepareDoorView() {
+    if (warmupTimer !== undefined || warmupIdle !== undefined) return;
+    const room = currentRoom;
+    let group = room === "reception" ? deckScene : undefined;
+    if (room === "deck") {
+      let nearest = 6;
+      for (const door of doorsByLocation) {
+        const annex = annexes[door.id];
+        if (!annex || door.open || preparedDoorViews.has(annex)) continue;
+        const distance = Math.hypot(camera.position[door.axis] - door.threshold, camera.position[door.across] - door.center);
+        if (distance >= nearest) continue;
+        nearest = distance;
+        group = annex;
+      }
+    }
+    if (!group || group.visible || preparedDoorViews.has(group)) return;
     const textures = new Set();
-    deckScene.traverse(({ material }) => {
+    group.traverse(({ material }) => {
       for (const surface of Array.isArray(material) ? material : [material]) {
         if (!surface) continue;
         for (const value of Object.values(surface)) if (value?.isTexture) textures.add(value);
@@ -787,18 +803,23 @@ function startExperience() {
     }
     function warm() {
       warmupTimer = warmupIdle = undefined;
-      if (!root.classList.contains("deck-tour") || currentRoom !== "reception" || doorsByLocation[0].open) return;
-      // Compile with the lobby's lighting, matching the view through the open door.
-      if (!compiled && (receptionist.ready || performance.now() - started > 700)) {
+      if (!root.classList.contains("deck-tour") || currentRoom !== room || group.visible) return;
+      if (flight || transferring || performance.now() < transitionUntil
+        || doorsByLocation.some((door) => door.progress !== Number(door.open))) {
+        schedule();
+        return;
+      }
+      // Compile with the viewer's current lighting, matching the view through the doorway.
+      if (!compiled && (room !== "reception" || receptionist.ready || performance.now() - started > 700)) {
         compiled = true;
-        renderer.compileAsync(deckScene, camera, scene).catch(() => {});
+        renderer.compileAsync(group, camera, scene).catch(() => {});
       }
       for (let i = 0; i < 2 && cursor < pending.length; i++, cursor++) {
         const texture = pending[cursor];
         if (texture.image && texture.version > 0) renderer.initTexture(texture);
       }
-      deckPrepared = compiled && cursor === pending.length;
-      if (!deckPrepared) schedule();
+      if (compiled && cursor === pending.length) preparedDoorViews.add(group);
+      else schedule();
     }
     schedule();
   }
@@ -812,7 +833,8 @@ function startExperience() {
         upgradePending = false;
         return;
       }
-      if (playing || flight || transferring) {
+      if (playing || flight || transferring || performance.now() < transitionUntil
+        || doorsByLocation.some((door) => door.progress !== Number(door.open))) {
         window.setTimeout(finishLighting, 350);
         return;
       }
@@ -828,7 +850,6 @@ function startExperience() {
   }
   document.addEventListener("portfolio-tour-enter", () => {
     dirty = true;
-    if (firstFrame) prepareDeck();
     prepareFullLighting();
   });
 
@@ -842,7 +863,7 @@ function startExperience() {
       const target = Number(door.open);
       if (door.progress === target) continue;
       movingDoor = true;
-      const step = motion.matches ? 1 : (door.id === "reception" ? elapsed * 3.3 : frameSeconds * 2.6);
+      const step = motion.matches ? 1 : elapsed * 3.3;
       door.progress += clamp(target - door.progress, -step, step);
       door.geometry.setProgress(door.progress);
       dirty = true;
@@ -900,15 +921,26 @@ function startExperience() {
     }
     if (swimming && !poolVisible) poolAudio.update(false, false);
     if (playing && !flight && !locked() && pointer) turnAtEdge(elapsed);
+    if (movingDoor || flight || transferring) {
+      transitionUntil = time + 240;
+      restoreEffects = true;
+    } else if (restoreEffects && time >= transitionUntil) {
+      restoreEffects = false;
+      dirty = true;
+    }
     const warming = !firstFrame && root.classList.contains("tour-awaiting");
     if (!dirty || (!poolVisible && !flight && !station && !warming)) return;
     if (playing && !flight) highlight(chooseAt(cursor.set(0, 0)));
     updateCamera();
-    deckScene.visible = !atEntrance || !!station || doorFor("reception").progress > 0;
-    entranceScene.visible = atEntrance || doorFor("outside").progress > 0;
+    const receptionDoor = doorFor("reception");
+    deckScene.visible = !atEntrance || !!station || receptionDoor.progress > 0;
+    // The landscape belongs to the forecourt. An open outside door must not
+    // expose its photograph to the pool's separate skyline.
+    entranceScene.visible = atEntrance || (currentRoom === "deck" && receptionDoor.progress > 0
+      && Math.abs(camera.position.z - receptionDoor.threshold) < 4.5);
     doors.outside.frame.visible = entranceScene.visible;
     for (const [room, group] of Object.entries(annexes)) {
-      group.visible = currentRoom === room || (deckScene.visible && doorFor(room).progress > 0);
+      group.visible = currentRoom === room || (currentRoom === "deck" && doorFor(room).progress > 0);
     }
     const litRoom = station ? "deck" : currentRoom;
     for (const { object, room } of localLights) {
@@ -917,7 +949,7 @@ function startExperience() {
     renderer.shadowMap.enabled = inReception ? receptionist.ready : !!architecturalRenderer;
     dirty = false;
     const renderStarted = performance.now();
-    if (architecturalRenderer) architecturalRenderer.render(playing || !!flight || transferring, elapsed, atEntrance);
+    if (architecturalRenderer) architecturalRenderer.render(playing, elapsed, atEntrance, restoreEffects);
     else renderer.render(scene, camera);
     lastDraw = time;
     if (!firstFrame) {
@@ -926,8 +958,8 @@ function startExperience() {
       // Use the slower of the draw and the next paint to choose the graphics tier.
       firstFrameCost = performance.now() - renderStarted > 180 ? 181 : -time;
       document.dispatchEvent(new Event("portfolio-first-frame"));
-      if (poolVisible) prepareDeck();
     }
+    if (poolVisible && !restoreEffects) prepareDoorView();
   });
 
   document.addEventListener("visibilitychange", () => {
