@@ -31,3 +31,5 @@ The face texture and skin-tone grading use the TV10 photograph credited above as
 Greeting audio generated with Kokoro. Mouth cues derived from that recording with Rhubarb Lip Sync.
 https://github.com/thewh1teagle/kokoro-onnx
 https://github.com/DanielSWolf/rhubarb-lip-sync
+
+Current receptionist: original fictional character generated with ImageGen for this tour. The transparent portrait atlas supplies idle, greeting, blink and open-mouth poses.
