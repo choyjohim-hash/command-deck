@@ -798,13 +798,13 @@ function startExperience() {
     let compiled = false;
     const started = performance.now();
     function schedule() {
-      if (window.requestIdleCallback) warmupIdle = window.requestIdleCallback(warm, { timeout: 300 });
+      if (window.requestIdleCallback) warmupIdle = window.requestIdleCallback(warm);
       else warmupTimer = window.setTimeout(warm, 35);
     }
-    function warm() {
+    function warm(deadline) {
       warmupTimer = warmupIdle = undefined;
       if (!root.classList.contains("deck-tour") || currentRoom !== room || group.visible) return;
-      if (flight || transferring || performance.now() < transitionUntil
+      if (deadline?.timeRemaining() < 4 || flight || transferring || performance.now() < transitionUntil
         || doorsByLocation.some((door) => door.progress !== Number(door.open))) {
         schedule();
         return;
@@ -863,7 +863,7 @@ function startExperience() {
       const target = Number(door.open);
       if (door.progress === target) continue;
       movingDoor = true;
-      const step = motion.matches ? 1 : elapsed * 3.3;
+      const step = motion.matches ? 1 : Math.min(frameSeconds, .10) * 3.6;
       door.progress += clamp(target - door.progress, -step, step);
       door.geometry.setProgress(door.progress);
       dirty = true;
@@ -898,9 +898,9 @@ function startExperience() {
         pixelRatioLimit = Math.min(2, Math.max(1.25, devicePixelRatio));
         resize();
       } else if (playing && time - lastDraw <= frameSeconds * 1000 + 1) {
-        const slow = frameSeconds > .034 && frameSeconds < .18;
+        const slow = frameSeconds > .034 && frameSeconds < 1;
         slowDraws = slow ? slowDraws + 1 : Math.max(0, slowDraws - 2);
-        if (slowDraws === 10 && renderer.getPixelRatio() > 1) {
+        if (slowDraws >= 6 && renderer.getPixelRatio() > 1) {
           pixelRatioLimit = Math.max(1, renderer.getPixelRatio() - .25);
           slowDraws = 0;
           resize();
