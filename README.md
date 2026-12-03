@@ -1,8 +1,8 @@
 # Joel Choy | Command Deck
 
-[Open the portfolio](https://choyjohim-hash.github.io/command-deck/)
+[Open the live Command Deck tour](https://choyjohim-hash.github.io/command-deck/)
 
-A portfolio presented as a connected industrial control room, listening room and trophy room. The command deck includes a simulated tank with a live trend, physical controls and alarms. Project write-ups are also accessible from the landing page.
+Command Deck is a first-person engineering portfolio. Start in reception, then walk through the glass doors to the workshop forecourt or head into the control room. The tour also connects to a listening room, trophy room and pool terrace. In the control room, adjust the simulated tank and watch its live trend and alarms. Project write-ups are accessible from the landing page.
 
 Run `python serve-room.py` from the repository root to open a local preview. The static site is in `dist/`. To rebuild the 3D bundle, run `npm install` and `npm run build` from `room3d/`.
 
