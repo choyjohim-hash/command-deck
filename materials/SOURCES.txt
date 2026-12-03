@@ -15,7 +15,9 @@ https://polyhaven.com/a/brown_leather
 White Plaster 02 by Rob Tuytel
 https://polyhaven.com/a/white_plaster_02
 
-Terrace skyline cropped from Shanghai Bund by Greg Zaal (CC0).
+Legacy terrace skyline cropped from Shanghai Bund by Greg Zaal (CC0).
 https://polyhaven.com/a/shanghai_bund
+
+The shared dusk workshop campus panorama was generated with ImageGen for the tour.
 
 Albedo, OpenGL normal and roughness maps were resized where appropriate and encoded as WebP.
