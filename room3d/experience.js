@@ -34,7 +34,7 @@ function startExperience() {
   const root = document.documentElement;
   RectAreaLightUniformsLib.init();
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-  const { scene, receptionScene, entranceScene, deckScene, annexes, interactables, drawers, updateTank, updatePool, doors, flute, lid } = createRoom(() => { dirty = true; });
+  const { scene, receptionScene, entranceScene, deckScene, annexes, workshopSky, interactables, drawers, updateTank, updatePool, doors, flute, lid } = createRoom(() => { dirty = true; });
   const doorsByLocation = [
     { id: "reception", geometry: doors.reception, threshold: reception.threshold, axis: "z", across: "x", center: reception.center, room: reception },
     { id: "outside", geometry: doors.outside, threshold: workshopEntrance.threshold, axis: "z", across: "x", center: workshopEntrance.center, room: workshopEntrance },
@@ -44,7 +44,7 @@ function startExperience() {
   ];
   for (const door of doorsByLocation) Object.assign(door, { open: false, progress: 0 });
   const doorFor = (id) => doorsByLocation.find((door) => door.id === id);
-  const camera = new PerspectiveCamera(56, 1, 0.055, 75);
+  const camera = new PerspectiveCamera(56, 1, 0.055, 96);
   const tourEntry = reception.entry;
   camera.position.set(tourEntry.x, tourEntry.y, tourEntry.z);
   camera.rotation.order = "YXZ";
@@ -934,14 +934,13 @@ function startExperience() {
     updateCamera();
     const receptionDoor = doorFor("reception");
     deckScene.visible = !atEntrance || !!station || receptionDoor.progress > 0;
-    // The landscape belongs to the forecourt. An open outside door must not
-    // expose its photograph to the pool's separate skyline.
     entranceScene.visible = atEntrance || (currentRoom === "deck" && receptionDoor.progress > 0
       && Math.abs(camera.position.z - receptionDoor.threshold) < 4.5);
     doors.outside.frame.visible = entranceScene.visible;
     for (const [room, group] of Object.entries(annexes)) {
       group.visible = currentRoom === room || (currentRoom === "deck" && doorFor(room).progress > 0);
     }
+    workshopSky.visible = entranceScene.visible || annexes.pool.visible;
     const litRoom = station ? "deck" : currentRoom;
     for (const { object, room } of localLights) {
       object.visible = room === litRoom || (atEntrance && (room === "reception" || room === "outside"));

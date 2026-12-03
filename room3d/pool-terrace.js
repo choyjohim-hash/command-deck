@@ -1,7 +1,8 @@
-import { BackSide, CatmullRomCurve3, CylinderGeometry, DoubleSide, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, TubeGeometry, Vector3, Vector4 } from "three";
+import { CatmullRomCurve3, DoubleSide, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, TubeGeometry, Vector3, Vector4 } from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
 import { buildTerraceLounger } from "./seating.js";
 import { makePoolParticles } from "./pool-particles.js";
+import { workshopMasonry } from "./workshop-entrance.js";
 
 export const poolTerrace = {
   threshold: -7.75, center: 5.7, end: -20.25, minZ: 0.6, maxZ: 9.0, doorHalfWidth: 2.25,
@@ -20,7 +21,7 @@ export const poolLadder = {
 const loungers = [-16.44, -13.45].map((x) => ({ x, z: 7.66, width: 2.02, depth: 0.78 }));
 export const terraceObstacles = [basin, ...loungers];
 
-export function buildPoolTerrace({ scene, box, lamp, pbr, photograph, interactables }) {
+export function buildPoolTerrace({ scene, box, lamp, pbr, interactables }) {
   const stone = pbr("concrete", { color: 0x9f9a89, roughnessRange: [0.71, 0.96], relief: 0.43, repeats: [3, 2] });
   const coping = pbr("concrete", { color: 0xd7cbb6, roughnessRange: [0.49, 0.76], relief: 0.26, repeats: [2, 2] });
   const tile = new MeshStandardMaterial({ color: 0x286671, roughness: 0.35, emissive: 0x17637a, emissiveIntensity: 0.22 });
@@ -226,23 +227,18 @@ export function buildPoolTerrace({ scene, box, lamp, pbr, photograph, interactab
   }
   lamp(0x92cde8, 24, -12, 2.8, 4.6, 7.5);
 
-  const skylineMaterial = new MeshBasicMaterial({
-    map: photograph("terrace-skyline.webp"), side: BackSide, color: 0xa9b4c2, toneMapped: false, fog: false
-  });
-  skylineMaterial.onBeforeCompile = (shader) => {
-    shader.uniforms.night = { value: scene.background };
-    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 night;")
-      .replace("#include <map_fragment>", `
-        vec2 photoUV = vec2(vMapUv.x, pow(vMapUv.y, .65));
-        diffuseColor *= texture2D(map, photoUV);
-        float fade = smoothstep(.0, .085, vMapUv.y) * (1. - smoothstep(.95, 1., vMapUv.y));
-        fade *= smoothstep(0., .045, vMapUv.x) * (1. - smoothstep(.955, 1., vMapUv.x));
-        diffuseColor.rgb = mix(night, diffuseColor.rgb, fade);
-      `);
-  };
-  const skyline = new Mesh(new CylinderGeometry(46, 46, 55, 72, 1, true, -Math.PI, Math.PI), skylineMaterial);
-  skyline.position.set(x, 20.3, z);
-  scene.add(skyline);
+  const facade = workshopMasonry(pbr);
+  const wallX = threshold - .126;
+  for (const [from, to] of [[-9.2, poolTerrace.center - 2.57], [poolTerrace.center + 2.57, 9.22]]) {
+    const middle = (from + to) / 2;
+    box(.095, 4.64, to - from - .04, wallX, 2.30, middle, facade);
+    box(.13, .09, to - from, wallX - .016, 4.62, middle, metal);
+  }
+  for (const fixtureZ of [2.70, 8.68]) {
+    box(.15, .44, .14, wallX - .12, 2.52, fixtureZ, metal, scene, .012);
+    box(.13, .027, .11, wallX - .13, 2.30, fixtureZ, light);
+    lamp(0xffcd98, 23, wallX - .38, 2.26, fixtureZ, 4.5);
+  }
 
   return (seconds, swimmer, reducedMotion, yaw) => {
     if (reducedMotion) {

@@ -19,7 +19,7 @@ import { architecturalGlass, makeMaterialLibrary, monitorGlass } from "./archite
 import { installAreaLight, installShadowLight } from "./architectural-lighting.js";
 import { buildPlantExterior } from "./plant-exterior.js";
 import { buildReception, reception } from "./reception.js";
-import { buildWorkshopEntrance, workshopEntrance } from "./workshop-entrance.js";
+import { buildWorkshopEntrance, buildWorkshopSky, workshopEntrance } from "./workshop-entrance.js";
 
 export const plantWindow = { width: 11.42, height: 3.3, x: 7.30, y: 2.62, z: -3.11 };
 export const spawn = { x: 1.85, y: 1.72, z: 6.50, yaw: -0.43 };
@@ -481,8 +481,9 @@ export function createRoom(onMaterialLoad) {
       deckScene.add(child);
     }
   }
-  scene.add(deckScene, entranceScene, ...Object.values(annexes));
+  const workshopSky = buildWorkshopSky(photograph);
+  scene.add(deckScene, entranceScene, ...Object.values(annexes), workshopSky);
   deckScene.visible = false;
   for (const annex of Object.values(annexes)) annex.visible = false;
-  return { scene, receptionScene, entranceScene, deckScene, annexes, interactables, drawers, updateTank, updatePool, doors, flute, lid };
+  return { scene, receptionScene, entranceScene, deckScene, annexes, workshopSky, interactables, drawers, updateTank, updatePool, doors, flute, lid };
 }

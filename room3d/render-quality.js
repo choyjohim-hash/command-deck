@@ -12,7 +12,7 @@ class OpaqueAmbientOcclusion extends GTAOPass {
     this.scene.traverse((object) => {
       if (!object.isMesh || !object.visible) return;
       const materials = Array.isArray(object.material) ? object.material : [object.material];
-      if (materials.every((material) => material.transparent || !material.visible)) {
+      if (object.userData.outdoorSky || materials.every((material) => material.transparent || !material.visible)) {
         object.visible = false;
         this._visibilityCache.push(object);
       }
