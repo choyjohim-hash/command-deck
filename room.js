@@ -10,6 +10,7 @@ const content = surface.querySelector(".screen-content");
 const back = surface.querySelector(".back-to-room");
 const readingLinks = [...surface.querySelectorAll(".reading-navigation a")];
 const quietMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const compactMonitor = matchMedia("(max-width: 820px), (max-height: 480px)");
 const root = document.documentElement;
 const tourEntry = document.querySelector("[data-enter-tour]");
 const defaultView = 0.72;
@@ -79,6 +80,10 @@ function paintScreen({ id, left, top, width, height }) {
   });
   if (!surface.hidden) return;
   const section = document.getElementById(activeLink.dataset.monitorSection || id);
+  if (surface.classList.contains("compact-surface")) {
+    const controls = section.querySelector(".tank-controls");
+    if (controls) controls.open = true;
+  }
   if (!sectionAnchor) {
     sectionAnchor = document.createComment("Monitor section");
     section.before(sectionAnchor);
@@ -94,6 +99,7 @@ function approachScreen() {
   const id = activeLink.hash.slice(1);
   reading = !root.classList.contains("deck-tour");
   surface.classList.toggle("reading-surface", reading);
+  surface.classList.toggle("compact-surface", !reading && compactMonitor.matches);
   back.textContent = reading ? "Back to portfolio" : "Back to room";
   if (reading) {
     for (const link of readingLinks) {
@@ -102,6 +108,13 @@ function approachScreen() {
     }
     scene.classList.add("is-zoomed");
     using3D = false;
+    paintScreen({ id, left: 0, top: 0, width: 0, height: 0 });
+    return;
+  }
+  if (compactMonitor.matches) {
+    using3D = false;
+    document.dispatchEvent(new Event("portfolio-monitor-overlay"));
+    scene.classList.add("is-zoomed");
     paintScreen({ id, left: 0, top: 0, width: 0, height: 0 });
     return;
   }
@@ -131,7 +144,13 @@ function leaveMonitor() {
   activeLink = null;
   setView();
   if (using3D) document.dispatchEvent(new Event("portfolio-monitor-close"));
-  else (returnFocus?.closest(".monitor-surface") ? tourEntry : returnFocus)?.focus({ preventScroll: true });
+  else {
+    const hiddenScreenLink = returnFocus?.closest(".room-scene") && root.classList.contains("room-3d");
+    const fallback = root.classList.contains("deck-tour")
+      ? (root.classList.contains("room-3d") ? cameraControls.querySelector(".enter-room") : directory.querySelector("summary"))
+      : tourEntry;
+    (hiddenScreenLink || !returnFocus?.getClientRects().length ? fallback : returnFocus)?.focus({ preventScroll: true });
+  }
 }
 
 function syncMonitor() {
@@ -162,20 +181,23 @@ if (typeof ResizeObserver === "function") {
   cameraControls.hidden = false;
   tourEntry.hidden = false;
   const tourLabel = tourEntry.querySelector("[data-tour-label]");
-  let waitFor3D = matchMedia("(hover: hover) and (pointer: fine)").matches && "WebGL2RenderingContext" in window;
+  let waitFor3D = "WebGL2RenderingContext" in window;
   let awaitingTour = false;
+  let loadTimer;
+  if (!waitFor3D) tourLabel.textContent = "Enter the panoramic tour";
   function enterTour() {
     awaitingTour = false;
     root.classList.remove("tour-awaiting");
     tourEntry.removeAttribute("aria-busy");
-    tourLabel.textContent = "Enter the 3D tour";
+    const active3D = root.classList.contains("room-3d");
+    tourLabel.textContent = active3D ? "Enter the 3D tour" : "Enter the panoramic tour";
     root.classList.add("deck-tour");
-    const entry = root.classList.contains("room-3d")
-      ? roomView.querySelector(".enter-room") : directory.querySelector("summary");
+    const entry = active3D ? cameraControls.querySelector(".enter-room") : directory.querySelector("summary");
     entry.focus({ preventScroll: true });
     document.dispatchEvent(new Event("portfolio-tour-enter"));
   }
   function finishTourLoad() {
+    clearTimeout(loadTimer);
     waitFor3D = false;
     if (awaitingTour) enterTour();
   }
@@ -191,7 +213,15 @@ if (typeof ResizeObserver === "function") {
     tourEntry.setAttribute("aria-busy", "true");
     tourLabel.textContent = "Opening reception…";
     requestAnimationFrame(() => requestAnimationFrame(() => {
-      if (awaitingTour) root.classList.add("tour-awaiting");
+      if (!awaitingTour) return;
+      root.classList.add("tour-awaiting");
+      loadTimer = setTimeout(finishTourLoad, 10000);
+      import("./room3d.js?v=responsive-tour").then(({ startExperience }) => {
+        if (awaitingTour) startExperience();
+      }).catch((error) => {
+        console.info("The panoramic tour is available while 3D is unavailable.", error.message);
+        finishTourLoad();
+      });
     }));
   });
   document.querySelector("[data-exit-tour]").addEventListener("click", () => {
@@ -247,7 +277,7 @@ if (typeof ResizeObserver === "function") {
   });
   const layout = new ResizeObserver(() => {
     if (!activeLink) setView();
-    else if (!using3D && !reading) {
+    else if (!using3D && !reading && !surface.classList.contains("compact-surface")) {
       const position = focusMonitor(activeLink);
       if (!surface.hidden) paintScreen({ id: activeLink.hash.slice(1), ...position });
     }

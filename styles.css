@@ -190,7 +190,8 @@ h2 { font-size: clamp(2.65rem, 5.3vw, 4.65rem); margin: .48rem 0 1rem; line-heig
 .room-3d .room-view::after { display: none; }
 .room-canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
 .room-walking .room-canvas:focus { outline: none; }
-.walk-controls { position: absolute; z-index: 1; left: max(1.5rem, calc((100% - 78rem) / 2)); bottom: max(1.8rem, env(safe-area-inset-bottom)); max-width: calc(100% - 3rem); }
+.walk-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
+.room-3d .camera-controls { display: none; }
 .enter-room { background: #0f2938ef; color: #dcfbff; border: 1px solid #79dce8; border-radius: .3rem; padding: .65rem .95rem; font: 600 1rem/1.3 var(--mono); cursor: pointer; box-shadow: 0 0 1rem #0b334f80; }
 .enter-room:hover { background: #244c62; }
 .pool-ladder-control { margin-left: .22rem; padding: .65rem .75rem; border: 1px solid #7099a8; border-radius: .3rem; background: #101c28f2; color: #e2f5fd; font: .85rem/1.3 var(--mono); cursor: pointer; }
@@ -297,13 +298,11 @@ h2 { font-size: clamp(2.65rem, 5.3vw, 4.65rem); margin: .48rem 0 1rem; line-heig
   .room-view::after { background: linear-gradient(180deg,#07111bd9,transparent 28%,transparent 77%,#07111bba); }
   .room-3d .room-intro { top: max(.85rem, env(safe-area-inset-top)); width: min(100% - 2rem, 25rem); }
   .room-3d .room-intro h1 { font-size: clamp(2rem, 5.4vw, 3.2rem); max-width: 16ch; }
-  .walk-controls { left: 1rem; }
 }
 @media (max-width: 43rem) {
   .screen span { padding: .24rem .3rem; }
   .room-controls { justify-content: end; }
   .camera-controls { margin-right: auto; }
-  .walk-controls { bottom: calc(3.7rem + env(safe-area-inset-bottom)); max-width: calc(100% - 2rem); }
 }
 @media (max-height: 34rem) {
   .room-intro h1 { font-size: clamp(1.75rem, 4vw, 3.4rem); }
@@ -439,22 +438,12 @@ html:not(.deck-tour) :is(.room-controls, .walk-controls) { visibility: hidden; }
 .room-camera-moving .tour-chrome,
 .holding-flute .tour-chrome,
 .room:has(.is-zoomed) .tour-chrome { visibility: hidden; }
-@media (max-width: 64rem) {
-  .room-3d .walk-controls { bottom: 5.2rem; left: .9rem; }
-}
-@media (max-width: 35rem) {
-  .room-3d .room-menus { width: 100%; justify-content: flex-start; }
-  .room-3d .walk-controls { bottom: 7.1rem; }
-  .room-destinations { flex-basis: 100%; border-right: 0; border-bottom: 1px solid #7a9baa54; padding: 0 0 .24rem; }
-  .room-destinations button { flex: 1; padding-inline: .28rem; }
-  .tour-mark { display: none; }
-}
 .room-transfer::after {
   content: ""; position: fixed; inset: 0; z-index: 15; pointer-events: none; background: #050d13;
   animation: room-transfer .52s ease both;
 }
 @keyframes room-transfer { 0%, 100% { opacity: 0; } 43%, 58% { opacity: 1; } }
-.reading-surface.monitor-surface {
+:is(.reading-surface, .compact-surface).monitor-surface {
   position: fixed; inset: 0 !important; width: 100% !important; height: 100% !important;
   background: radial-gradient(ellipse at 82% 0%, #14323d, #07131e 58%); box-shadow: none; border: 0;
 }
@@ -494,4 +483,82 @@ html:not(.deck-tour) :is(.room-controls, .walk-controls) { visibility: hidden; }
 }
 @media (prefers-reduced-motion: reduce) {
   .deck-photo, .room-transfer::after { transition: none; animation: none; }
+}
+
+.deck-tour .room-controls { max-inline-size: 100%; }
+.room-menus { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+.room-destinations { flex-wrap: wrap; min-width: 0; }
+.touch-tour-controls {
+  position: absolute; z-index: 3; pointer-events: none;
+  inset: auto max(.75rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left));
+  display: flex; justify-content: space-between; align-items: end; gap: .4rem;
+}
+.room-camera-moving .touch-tour-controls { visibility: hidden; }
+.touch-move, .touch-actions { display: grid; gap: .3rem; }
+.touch-move { grid-template-columns: repeat(3, 3rem); }
+.touch-move [data-move="KeyW"] { grid-column: 2; }
+.touch-move [data-move="KeyA"] { grid-column: 1; }
+.touch-actions { justify-items: end; }
+.touch-tour-controls button {
+  pointer-events: auto; touch-action: none; min-height: 3rem; padding: .25rem .65rem;
+  color: #effcfe; background: #101c28eb; border: 1px solid #7db2c5; border-radius: .5rem;
+  font: 650 .84rem/1.2 var(--mono); user-select: none; -webkit-user-select: none;
+  -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+}
+.touch-move button { font: 700 1.35rem/1 system-ui, sans-serif; padding: 0; }
+.touch-tour-controls button:active { background: #28566a; }
+.room-walking:has(.touch-tour-controls:not([hidden])) .room-play-hint {
+  bottom: calc(7.4rem + env(safe-area-inset-bottom)); left: max(.75rem, env(safe-area-inset-left));
+  max-width: min(26rem, calc(100% - 1.5rem)); font-size: .73rem; margin: 0;
+}
+.room-walking:has(.touch-tour-controls:not([hidden])) .reception-greeting {
+  bottom: calc(9.7rem + env(safe-area-inset-bottom));
+}
+.compact-surface .back-to-room { min-height: 2.75rem; }
+.compact-surface .screen-header { padding: max(.45rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right)) .45rem max(.75rem, env(safe-area-inset-left)); }
+.compact-surface .screen-content { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+.compact-surface .console-controls button { min-height: 2.75rem; }
+
+@media (max-width: 43rem), (max-height: 30rem) {
+  .room-controls { gap: .32rem; }
+  .room-menus { position: static; }
+  .room-menus :is(.soundtrack, .screen-directory) { position: static; }
+  .room-menus :is(.soundtrack-panel, .screen-directory nav) {
+    right: 0; width: min(26rem, 100%); min-width: 0; max-height: min(55dvh, 28rem);
+    overflow: auto; overscroll-behavior: contain;
+  }
+  .room-menus :is(summary, .room-shortcut), .screen-directory nav a { min-height: 2.75rem; }
+  .room-menus .door-toggle { font-size: .72rem; }
+  .tour-location { padding: .4rem .55rem; min-width: 0; }
+  .tour-mark { display: none; }
+  .tour-name { margin: 0; }
+  .tour-guide { text-wrap: pretty; }
+  .tour-chrome .portfolio-return { flex-shrink: 0; min-height: 2.75rem; }
+  .flute-player { top: max(.7rem, env(safe-area-inset-top)); max-height: calc(100% - 1.4rem); overflow: auto; }
+  .flute-keys button { min-height: 2.75rem; }
+  .monitor-surface:not(.reading-surface) { position: fixed; inset: 0 !important; width: 100% !important; height: 100% !important; }
+}
+@media (max-width: 43rem) {
+  .room-3d .walk-controls { margin-right: auto; }
+  .room-3d .room-menus { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .room-3d .room-menus summary { padding-inline: .32rem; font-size: .72rem; }
+  .room-destinations {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-column: 1 / -1; width: 100%;
+    border-right: 0; border-bottom: 1px solid #7a9baa54; padding: 0 0 .24rem;
+  }
+  .room-destinations button { padding-inline: .25rem; white-space: normal; }
+  .reception-greeting { font-size: .85rem; bottom: calc(12rem + env(safe-area-inset-bottom)); }
+  .portfolio-masthead, .room .room-intro, .portfolio-projects {
+    left: max(.92rem, env(safe-area-inset-left)); right: max(.92rem, env(safe-area-inset-right));
+  }
+  .room .room-intro { width: auto; }
+}
+@media (max-height: 30rem) and (orientation: landscape) {
+  .room-controls { align-items: flex-end; flex-wrap: nowrap; }
+  .room-3d .room-menus { display: flex; justify-content: flex-end; }
+  .room-destinations { width: auto; }
+  .reception-greeting, .room-walking:has(.touch-tour-controls:not([hidden])) .reception-greeting {
+    bottom: 3.75rem; max-width: min(44%, 32rem); font-size: .8rem;
+  }
+  .room-walking:has(.touch-tour-controls:not([hidden])) .room-play-hint { bottom: 7.15rem; }
 }
