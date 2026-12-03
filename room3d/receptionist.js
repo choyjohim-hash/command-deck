@@ -129,6 +129,7 @@ export function installReceptionist(scene, redraw) {
 
   return {
     get ready() { return ready; },
+    get canReplay() { return approached; },
     replay() {
       if (!approached) return false;
       playIntro(performance.now() / 1000);

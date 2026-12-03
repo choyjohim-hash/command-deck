@@ -13,11 +13,16 @@ import { reception, receptionFurniture } from "./reception.js";
 import { installReceptionist } from "./receptionist.js";
 import { workshopEntrance } from "./workshop-entrance.js";
 
-function startExperience() {
+export function startExperience() {
   const canvas = document.querySelector(".room-canvas");
   const ui = document.querySelector(".walk-controls");
   const enter = ui.querySelector(".enter-room");
   const ladderButton = ui.querySelector("[data-pool-ladder]");
+  const touchControls = document.querySelector(".touch-tour-controls");
+  const touchLadder = touchControls.querySelector("[data-touch-ladder]");
+  const depthButton = touchControls.querySelector("[data-swim-depth]");
+  const welcomeButton = touchControls.querySelector("[data-replay-welcome]");
+  const coarseInput = matchMedia("(pointer: coarse), (hover: none)");
   const destinations = document.querySelector(".room-destinations");
   const shortcuts = Array.from(destinations.querySelectorAll("[data-room-shortcut]"));
   const roomName = document.querySelector("[data-room-name]");
@@ -89,6 +94,8 @@ function startExperience() {
   let playing = false;
   let used = false;
   let pointer;
+  let touchWalk = false;
+  let lookGesture;
   let selected;
   let station;
   let originalPose;
@@ -105,6 +112,7 @@ function startExperience() {
   let swimPhase = 0;
   const poolAudio = createPoolAudio();
   const keys = new Set();
+  const touchMoves = new Map();
   const movementKeys = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
   const ray = new Raycaster();
   const cursor = new Vector2();
@@ -259,9 +267,9 @@ function startExperience() {
     next?.userData.frame?.color.setHex(0xb7fcff);
     next?.userData.control?.mount.color.setHex(0x96e4f1);
     selected = next;
-    targetLabel.hidden = !selected || !playing;
+    targetLabel.hidden = !selected || !playing || touchWalk;
     reticle.classList.toggle("has-target", !!selected);
-    canvas.style.cursor = playing ? "none" : selected ? "pointer" : "";
+    canvas.style.cursor = playing && !touchWalk ? "none" : selected ? "pointer" : "";
     dirty = true;
   }
 
@@ -336,14 +344,13 @@ function startExperience() {
     playing = enabled;
     root.classList.toggle("room-walking", enabled);
     ui.hidden = enabled;
-    reticle.hidden = !enabled;
+    reticle.hidden = !enabled || touchWalk;
+    touchControls.hidden = !enabled || !touchWalk;
     hint.hidden = !enabled;
-    targetLabel.hidden = !enabled || !selected;
-    canvas.style.cursor = enabled ? "none" : "";
+    targetLabel.hidden = !enabled || touchWalk || !selected;
+    canvas.style.cursor = enabled && !touchWalk ? "none" : "";
     if (!enabled) {
-      keys.clear();
-      velocity.set(0, 0);
-      pointer = undefined;
+      releaseInput();
       highlight();
     }
     syncPoolControls();
@@ -369,19 +376,48 @@ function startExperience() {
 
   returnFlute.addEventListener("click", () => setHoldingFlute(false));
   ladderButton.addEventListener("click", climbLadder);
+  touchLadder.addEventListener("click", climbLadder);
+  touchControls.querySelector("[data-pause-walk]").addEventListener("click", () => {
+    setPlaying(false);
+    enter.focus({ preventScroll: true });
+  });
+  welcomeButton.addEventListener("click", () => receptionist.replay());
+  depthButton.addEventListener("click", () => changeSwimDepth(swimDepth.to === poolLadder.water.y));
+
+  for (const button of touchControls.querySelectorAll("[data-move]")) {
+    button.addEventListener("pointerdown", (event) => {
+      if (!playing || flight || event.button !== 0) return;
+      event.preventDefault();
+      touchMoves.set(event.pointerId, button.dataset.move);
+      button.setPointerCapture(event.pointerId);
+    });
+    button.addEventListener("lostpointercapture", (event) => touchMoves.delete(event.pointerId));
+  }
 
   function syncPoolControls() {
     ladderButton.hidden = currentRoom !== "pool";
     ladderButton.textContent = swimming ? "Climb out" : "Climb in";
     enter.textContent = swimming ? "Swim" : used ? "Resume walk" : "Walk around";
-    hint.textContent = swimming
+    depthButton.hidden = !swimming;
+    depthButton.textContent = swimDepth.to === poolLadder.water.y ? "Dive" : "Surface";
+    touchLadder.hidden = !swimming;
+    hint.textContent = touchWalk ? "Hold an arrow to move · Drag to look · Tap an object to use it" : swimming
       ? "WASD to swim · C to dive · Space to surface · E at ladder · Esc to pause"
       : currentRoom === "pool" ? "WASD to walk · Aim and click the ladder, or press E nearby · Esc to pause"
       : currentRoom === "reception" ? "WASD to move · Aim and click · E to replay welcome at desk · Esc to pause"
-      : "WASD to move · Mouse to look · Aim and click · Esc to pause";
+      : "WASD to move · Mouse or Shift + arrows to look · Click or Enter to use · Esc to pause";
     if (currentRoom === "pool") roomGuide.textContent = swimming
       ? "Select Swim to move. Use the ladder to get out."
       : "Use the ladder to climb into the pool.";
+  }
+
+  function changeSwimDepth(dive) {
+    const depth = dive ? -0.74 : poolLadder.water.y;
+    if (flight || depth === swimDepth.to) return;
+    swimDepth.from = camera.position.y;
+    swimDepth.to = depth;
+    swimDepth.progress = 0;
+    syncPoolControls();
   }
 
   function setSwimming(enabled) {
@@ -415,8 +451,7 @@ function startExperience() {
     const ladderYaw = entering ? 0 : Math.PI;
     const rotation = new Quaternion().setFromEuler(heading.set(entering ? -0.075 : 0.025, ladderYaw, 0));
     for (const menu of roomMenus) menu.open = false;
-    keys.clear();
-    velocity.set(0, 0);
+    releaseInput();
     flyTo({ position: steps.at(-1), rotation }, Math.max(1180, length * 330), () => {
       yaw = ladderYaw;
       pitch = entering ? -0.075 : 0.025;
@@ -425,27 +460,33 @@ function startExperience() {
     }, { path, length, doors: [], ladderYaw });
   }
 
-  enter.addEventListener("click", () => {
+  enter.addEventListener("click", (event) => {
     if (flight || station || transferring) return;
     if (currentRoom === "pool") poolAudio.unlock();
     for (const menu of roomMenus) menu.open = false;
     used = true;
-    try {
-      canvas.requestPointerLock?.()?.catch(() => {
-        if (playing && !locked()) setPlaying(true);
-      });
-    } catch {
-      // Uncaptured mouse look still supports the same controls.
+    touchWalk = event.pointerType === "touch" || event.pointerType === "pen" || coarseInput.matches;
+    if (!touchWalk && event.detail) {
+      try {
+        canvas.requestPointerLock?.()?.catch(() => {});
+      } catch {
+        // Mouse and keyboard look also work without pointer lock.
+      }
     }
     setPlaying(true);
     canvas.focus({ preventScroll: true });
   });
   document.addEventListener("pointerlockchange", () => {
+    if (touchWalk) return;
     pointer = undefined;
     setPlaying(locked());
   });
   document.addEventListener("pointerlockerror", () => {
     if (playing) setPlaying(true);
+  });
+  document.addEventListener("portfolio-monitor-overlay", () => {
+    setPlaying(false);
+    if (locked()) document.exitPointerLock();
   });
   document.addEventListener("portfolio-monitor-open", (event) => {
     if (!root.classList.contains("room-3d")) return;
@@ -529,13 +570,16 @@ function startExperience() {
     if (event.code === "Escape" && !locked()) {
       setPlaying(false);
       enter.focus();
+    } else if (event.code === "Enter" && !event.repeat && !flight) {
+      event.preventDefault();
+      activate(selected);
+    } else if (event.shiftKey && event.code.startsWith("Arrow") && !flight) {
+      event.preventDefault();
+      aim(44 * (Number(event.code === "ArrowRight") - Number(event.code === "ArrowLeft")),
+        44 * (Number(event.code === "ArrowDown") - Number(event.code === "ArrowUp")));
     } else if (swimming && (event.code === "Space" || event.code === "KeyC")) {
       event.preventDefault();
-      const depth = event.code === "KeyC" ? -0.74 : poolLadder.water.y;
-      if (flight || depth === swimDepth.to) return;
-      swimDepth.from = camera.position.y;
-      swimDepth.to = depth;
-      swimDepth.progress = 0;
+      changeSwimDepth(event.code === "KeyC");
     } else if (movementKeys.has(event.code)) {
       event.preventDefault();
       keys.add(event.code);
@@ -544,24 +588,51 @@ function startExperience() {
   window.addEventListener("keyup", (event) => keys.delete(event.code));
   function releaseInput() {
     keys.clear();
+    touchMoves.clear();
     velocity.set(0, 0);
     pointer = undefined;
+    lookGesture = undefined;
   }
   window.addEventListener("blur", releaseInput);
   document.addEventListener("visibilitychange", releaseInput);
 
+  const canPoint = () => !flight && !transferring && (!station || station.userData.station.id === "telemetry");
   canvas.addEventListener("pointerdown", (event) => {
-    if (!event.isPrimary || event.button !== 0 || flight || transferring || (station && station.userData.station.id !== "telemetry")) return;
-    activate(chooseAt(playing ? cursor.set(0, 0) : pointFor(event)));
+    if (event.button !== 0 || !canPoint()) return;
+    if (event.pointerType !== "mouse") {
+      if (lookGesture) return;
+      lookGesture = { id: event.pointerId, x: event.clientX, y: event.clientY, distance: 0 };
+      canvas.setPointerCapture(event.pointerId);
+      return;
+    }
+    if (event.isPrimary) activate(chooseAt(playing && !touchWalk ? cursor.set(0, 0) : pointFor(event)));
   });
   canvas.addEventListener("pointermove", (event) => {
-    if (locked() || flight || transferring || (station && station.userData.station.id !== "telemetry")) return;
+    if (locked() || !canPoint()) return;
+    if (event.pointerType !== "mouse") {
+      if (lookGesture?.id !== event.pointerId) return;
+      const dx = event.clientX - lookGesture.x;
+      const dy = event.clientY - lookGesture.y;
+      lookGesture.distance += Math.hypot(dx, dy);
+      lookGesture.x = event.clientX;
+      lookGesture.y = event.clientY;
+      if (playing && lookGesture.distance >= 8) aim(dx * 2.1, dy * 2.1);
+      return;
+    }
     if (playing) {
       if (pointer) aim(event.clientX - pointer.x, event.clientY - pointer.y);
       pointer = { x: event.clientX, y: event.clientY };
     } else {
       highlight(chooseAt(pointFor(event)));
     }
+  });
+  canvas.addEventListener("pointerup", (event) => {
+    if (lookGesture?.id === event.pointerId && lookGesture.distance < 8 && canPoint()) {
+      activate(chooseAt(pointFor(event)));
+    }
+  });
+  canvas.addEventListener("lostpointercapture", (event) => {
+    if (lookGesture?.id === event.pointerId) lookGesture = undefined;
   });
   document.addEventListener("tank-state", (event) => {
     if (!root.classList.contains("room-3d")) return;
@@ -661,6 +732,8 @@ function startExperience() {
 
   for (const button of doorButtons) button.addEventListener("click", () => toggleDoor(doorFor(button.dataset.doorToggle)));
   document.addEventListener("portfolio-tour-exit", () => {
+    setPlaying(false);
+    if (locked()) document.exitPointerLock();
     if (swimming) setSwimming(false);
     yaw = tourEntry.yaw;
     pitch = 0.035;
@@ -715,8 +788,10 @@ function startExperience() {
   }
 
   function move(seconds, depthSeconds) {
-    const forward = Number(keys.has("KeyW") || keys.has("ArrowUp")) - Number(keys.has("KeyS") || keys.has("ArrowDown"));
-    const side = Number(keys.has("KeyD") || keys.has("ArrowRight")) - Number(keys.has("KeyA") || keys.has("ArrowLeft"));
+    const held = [...touchMoves.values()];
+    const down = (key, arrow) => keys.has(key) || keys.has(arrow) || held.includes(key);
+    const forward = Number(down("KeyW", "ArrowUp")) - Number(down("KeyS", "ArrowDown"));
+    const side = Number(down("KeyD", "ArrowRight")) - Number(down("KeyA", "ArrowLeft"));
     const speed = (swimming ? 1.8 : 3.35) / Math.max(1, Math.hypot(forward, side));
     const targetX = (side * Math.cos(yaw) - forward * Math.sin(yaw)) * speed;
     const targetZ = -(side * Math.sin(yaw) + forward * Math.cos(yaw)) * speed;
@@ -746,8 +821,9 @@ function startExperience() {
     const height = canvas.clientHeight;
     if (!width || !height) return;
     camera.aspect = width / height;
+    camera.fov = Math.min(90, Math.max(56, 360 / Math.PI * Math.atan(.36 / camera.aspect)));
     camera.updateProjectionMatrix();
-    const pixelBudget = architecturalRenderer ? 2_800_000 : 3_400_000;
+    const pixelBudget = coarseInput.matches ? 1_650_000 : architecturalRenderer ? 2_800_000 : 3_400_000;
     const ratio = Math.max(1, Math.min(pixelRatioLimit, Math.sqrt(pixelBudget / (width * height))));
     renderer.setDrawingBufferSize(width, height, ratio);
     architecturalRenderer?.resize(width, height, ratio);
@@ -825,7 +901,7 @@ function startExperience() {
   }
 
   function prepareFullLighting() {
-    if (architecturalRenderer || upgradePending || firstFrameCost > 180 || currentRoom === "reception" || currentRoom === "outside"
+    if (coarseInput.matches || architecturalRenderer || upgradePending || firstFrameCost > 180 || currentRoom === "reception" || currentRoom === "outside"
       || !root.classList.contains("deck-tour")) return;
     upgradePending = true;
     function finishLighting() {
@@ -889,13 +965,13 @@ function startExperience() {
       lid.rotation.x += clamp(lidTarget - lid.rotation.x, -step, step);
       dirty = true;
     }
-    if (playing && !flight && (keys.size || velocity.lengthSq() || swimming)) move(elapsed, Math.min(0.25, frameSeconds));
+    if (playing && !flight && (keys.size || touchMoves.size || velocity.lengthSq() || swimming)) move(elapsed, Math.min(0.25, frameSeconds));
     const poolVisible = root.classList.contains("deck-tour");
     if (poolVisible && !movingDoor && !flight && !transferring) {
       if (time >= sharpAfter) {
         sharpAfter = Infinity;
         // Keep startup light, then use a crisp buffer even on high-DPI displays.
-        pixelRatioLimit = Math.min(2, Math.max(1.25, devicePixelRatio));
+        pixelRatioLimit = Math.min(coarseInput.matches ? 1.65 : 2, Math.max(1.25, devicePixelRatio));
         resize();
       } else if (playing && time - lastDraw <= frameSeconds * 1000 + 1) {
         const slow = frameSeconds > .034 && frameSeconds < 1;
@@ -910,6 +986,7 @@ function startExperience() {
     const inReception = currentRoom === "reception";
     const atEntrance = inReception || currentRoom === "outside";
     receptionist.update(camera.position, atEntrance, poolVisible && inReception && !flight, time, motion.matches);
+    welcomeButton.hidden = !receptionist.canReplay;
     const underwater = swimming && camera.position.y < basin.waterY;
     if (swimming) root.classList.toggle("pool-submerged", underwater);
     if (poolVisible && time - previousWaterFrame >= (swimming ? 24 : 44)
@@ -930,7 +1007,7 @@ function startExperience() {
     }
     const warming = !firstFrame && root.classList.contains("tour-awaiting");
     if (!dirty || (!poolVisible && !flight && !station && !warming)) return;
-    if (playing && !flight) highlight(chooseAt(cursor.set(0, 0)));
+    if (playing && !touchWalk && !flight) highlight(chooseAt(cursor.set(0, 0)));
     updateCamera();
     const receptionDoor = doorFor("reception");
     deckScene.visible = !atEntrance || !!station || receptionDoor.progress > 0;
@@ -958,7 +1035,7 @@ function startExperience() {
       firstFrameCost = performance.now() - renderStarted > 180 ? 181 : -time;
       document.dispatchEvent(new Event("portfolio-first-frame"));
     }
-    if (poolVisible && !restoreEffects) prepareDoorView();
+    if (poolVisible && !restoreEffects && !coarseInput.matches) prepareDoorView();
   });
 
   document.addEventListener("visibilitychange", () => {
@@ -1004,15 +1081,4 @@ function makeReflections(renderer, scene) {
     environment.dispose();
     generator.dispose();
   }
-}
-
-if (matchMedia("(hover: hover) and (pointer: fine)").matches && "WebGL2RenderingContext" in window) {
-  requestAnimationFrame(() => window.setTimeout(() => {
-    try {
-      startExperience();
-    } catch (error) {
-      console.info("The panoramic room is available while 3D is unavailable.", error.message);
-      document.dispatchEvent(new Event("portfolio-3d-unavailable"));
-    }
-  }, 0));
 }
