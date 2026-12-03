@@ -39,7 +39,7 @@ export function startExperience() {
   const root = document.documentElement;
   RectAreaLightUniformsLib.init();
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-  const { scene, receptionScene, entranceScene, deckScene, annexes, workshopSky, interactables, drawers, updateTank, updatePool, doors, flute, lid } = createRoom(() => { dirty = true; });
+  const { scene, receptionScene, entranceScene, deckScene, plantScene, annexes, workshopSky, interactables, drawers, updateTank, updatePool, doors, flute, lid } = createRoom(() => { dirty = true; });
   const doorsByLocation = [
     { id: "reception", geometry: doors.reception, threshold: reception.threshold, axis: "z", across: "x", center: reception.center, room: reception },
     { id: "outside", geometry: doors.outside, threshold: workshopEntrance.threshold, axis: "z", across: "x", center: workshopEntrance.center, room: workshopEntrance },
@@ -1011,6 +1011,8 @@ export function startExperience() {
     updateCamera();
     const receptionDoor = doorFor("reception");
     deckScene.visible = !atEntrance || !!station || receptionDoor.progress > 0;
+    plantScene.visible = deckScene.visible && (currentRoom === "deck" || !!station
+      || (atEntrance ? receptionDoor.progress > 0 : doorFor(currentRoom)?.progress > 0));
     entranceScene.visible = atEntrance || (currentRoom === "deck" && receptionDoor.progress > 0
       && Math.abs(camera.position.z - receptionDoor.threshold) < 4.5);
     doors.outside.frame.visible = entranceScene.visible;
@@ -1020,7 +1022,8 @@ export function startExperience() {
     workshopSky.visible = entranceScene.visible || annexes.pool.visible;
     const litRoom = station ? "deck" : currentRoom;
     for (const { object, room } of localLights) {
-      object.visible = room === litRoom || (atEntrance && (room === "reception" || room === "outside"));
+      object.visible = object.userData.plantLight ? plantScene.visible
+        : room === litRoom || (atEntrance && (room === "reception" || room === "outside"));
     }
     renderer.shadowMap.enabled = inReception ? receptionist.ready : !!architecturalRenderer;
     dirty = false;

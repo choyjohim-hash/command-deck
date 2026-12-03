@@ -338,7 +338,7 @@ export function createRoom(onMaterialLoad) {
     scene.add(frame);
   }
   const { y: windowY, z: windowZ } = plantWindow;
-  buildPlantExterior({ scene, box, photo: photograph("plant-night-window.webp"), lamp, black, steel });
+  const { plant: plantScene, updatePlant } = buildPlantExterior({ scene, box, steel, pbr, texture });
   for (const height of [1.01, 4.27]) box(0.24, 0.16, 11.56, 7.17, height, windowZ, black);
   for (const z of [-8.79, -6.51, -4.25, -1.97, 0.31, 2.58]) box(0.18, 3.33, 0.095, 7.2, windowY, z, black);
   box(0.44, 0.085, 11.54, 7.13, 0.943, windowZ, steel);
@@ -466,6 +466,7 @@ export function createRoom(onMaterialLoad) {
   function updateTank(state) {
     liveMonitor(liveDisplay, state);
     updateOverview(state);
+    updatePlant(state);
     const run = controlCaps.get("run");
     const sensor = controlCaps.get("sensor");
     const alarm = controlCaps.get("acknowledge");
@@ -486,5 +487,5 @@ export function createRoom(onMaterialLoad) {
   scene.add(deckScene, entranceScene, ...Object.values(annexes), workshopSky);
   deckScene.visible = false;
   for (const annex of Object.values(annexes)) annex.visible = false;
-  return { scene, receptionScene, entranceScene, deckScene, annexes, workshopSky, interactables, drawers, updateTank, updatePool, doors, flute, lid };
+  return { scene, receptionScene, entranceScene, deckScene, plantScene, annexes, workshopSky, interactables, drawers, updateTank, updatePool, doors, flute, lid };
 }
