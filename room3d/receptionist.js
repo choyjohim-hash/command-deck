@@ -9,7 +9,7 @@ export const staff = { x: -8.03, z: -11.87, width: .36, depth: .60 };
 const media = new URL("models/", document.baseURI);
 const atlasUrl = new URL("receptionist-portrait.webp?v=iu-inspired", media);
 const turntableUrl = new URL("receptionist-turntable.webp", media);
-const speechUrl = new URL("reception-intro-younger.mp3", media);
+const speechUrl = new URL("reception-intro-heart.mp3", media);
 
 function drawBadge(context) {
   context.save();
@@ -176,10 +176,10 @@ export function installReceptionist(scene, redraw) {
       if (!active || reducedMotion) nextBlink = time + 3.6;
       else if (time > nextBlink + .13) nextBlink = time + 3 + Math.random() * 2;
       const blink = !reducedMotion && active && time >= nextBlink;
-      const speaking = nearDesk && greetingMouth(spoken);
+      const speaking = nearDesk && !audio.paused && !audio.ended && greetingMouth(audio.currentTime);
       let frame = attention > .48 ? 1 : 0;
-      if (frame === 1 && blink) frame = 2;
-      else if (frame === 1 && speaking && !reducedMotion) frame = 3;
+      if (frame === 1 && speaking && !reducedMotion) frame = 3;
+      else if (frame === 1 && blink) frame = 2;
       let mirrored = false;
       if (viewsReady) {
         // Hysteresis keeps the profile and rear frames stable at sector boundaries.
