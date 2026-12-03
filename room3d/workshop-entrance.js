@@ -1,4 +1,4 @@
-import { BackSide, Color, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry } from "three";
+import { Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry } from "three";
 import { reception } from "./reception.js";
 
 export const workshopEntrance = {
@@ -12,45 +12,6 @@ export const workshopEntrance = {
 
 export function workshopMasonry(pbr) {
   return pbr("concrete", { color: 0xaaa49a, repeats: [2, 1.4], relief: .16, roughnessRange: [.56, .77] });
-}
-
-export function buildWorkshopSky(photograph) {
-  const material = new MeshBasicMaterial({
-    map: photograph("workshop-campus.webp?v=clear"), side: BackSide, fog: false, toneMapped: false, depthWrite: false,
-  });
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.dusk = { value: new Color(0x283b57) };
-    shader.uniforms.ground = { value: new Color(0x262e2a) };
-    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `
-      #include <common>
-      uniform vec3 dusk;
-      uniform vec3 ground;
-    `).replace("#include <map_fragment>", `
-      // Spend more of the panorama's texels on the north and west views.
-      // Keep the mapping continuous where the panorama closes behind the workshop.
-      float around = vMapUv.x + .125 * (sin((vMapUv.x - .37) * 6.2831853) + .7289686);
-      vec2 uv = vec2(around, clamp((vMapUv.y - .5) * 1.52 + .48, 0., 1.));
-      vec3 landscape = texture2D(map, uv).rgb;
-      vec2 texel = 1. / vec2(textureSize(map, 0));
-      vec3 neighbours = (
-        texture2D(map, uv - vec2(texel.x, 0.)).rgb + texture2D(map, uv + vec2(texel.x, 0.)).rgb
-        + texture2D(map, uv - vec2(0., texel.y)).rgb + texture2D(map, uv + vec2(0., texel.y)).rgb
-      ) * .25;
-      landscape += clamp((landscape - neighbours) * .55, vec3(-.043), vec3(.043));
-      float edge = min(uv.x, 1. - uv.x);
-      vec3 opposite = texture2D(map, vec2(1. - uv.x, uv.y)).rgb;
-      landscape = mix(landscape, opposite, .5 * (1. - smoothstep(0., .032, edge)));
-      landscape = mix(ground, landscape, smoothstep(.0, .13, uv.y));
-      diffuseColor.rgb *= mix(landscape, dusk, smoothstep(.84, 1., uv.y));
-    `);
-  };
-  // Fixed world coordinates keep the same campus landmarks aligned across rooms.
-  const sky = new Mesh(new SphereGeometry(53, 80, 28), material);
-  sky.position.set(-8, 1, -10);
-  sky.rotation.y = Math.PI;
-  sky.renderOrder = -100;
-  sky.userData.outdoorSky = true;
-  return sky;
 }
 
 export function buildWorkshopEntrance({ scene, box, lamp, pbr, texture }) {
