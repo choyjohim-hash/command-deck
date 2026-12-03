@@ -2,14 +2,14 @@ import {
   CanvasTexture, Group, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace,
 } from "three";
 import { installShadowLight } from "./architectural-lighting.js";
-import { greeting, greetingMouth } from "./reception-dialogue.js";
+import { greetingCaption, greetingMouth } from "./reception-dialogue.js";
 
 export const staff = { x: -8.03, z: -11.87, width: .36, depth: .60 };
 
 const media = new URL("models/", document.baseURI);
 const atlasUrl = new URL("receptionist-portrait.webp?v=iu-inspired", media);
 const turntableUrl = new URL("receptionist-turntable.webp", media);
-const speechUrl = new URL("reception-welcome.mp3", media);
+const speechUrl = new URL("reception-intro.mp3", media);
 
 function drawBadge(context) {
   context.save();
@@ -117,8 +117,23 @@ export function installReceptionist(scene, redraw) {
     audio.src = speechUrl.href;
   }, { once: true, signal: abort.signal });
 
+  function playIntro(time) {
+    greetedAt = time;
+    audioBlocked = false;
+    audio.currentTime = 0;
+    const attempt = ++playback;
+    audio.play().catch(() => {
+      if (attempt === playback) audioBlocked = true;
+    });
+  }
+
   return {
     get ready() { return ready; },
+    replay() {
+      if (!approached) return false;
+      playIntro(performance.now() / 1000);
+      return true;
+    },
     update(camera, inReception, active, milliseconds, reducedMotion) {
       if (!ready) return;
       group.visible = inReception;
@@ -130,21 +145,14 @@ export function installReceptionist(scene, redraw) {
       const distance = Math.hypot(dx, dz);
       const nearDesk = active && dx > .95 && Math.abs(dz) < 1.85
         && distance < (approached ? 2.85 : 2.50);
-      if (nearDesk && !approached) {
-        greetedAt = time;
-        audioBlocked = false;
-        audio.currentTime = 0;
-        const attempt = ++playback;
-        audio.play().catch(() => {
-          if (attempt === playback) audioBlocked = true;
-        });
-      }
+      if (nearDesk && !approached) playIntro(time);
       if (!nearDesk && approached) {
         playback++;
         audio.pause();
       }
       approached = nearDesk;
-      const text = nearDesk && time - greetedAt < 4.7 ? greeting : "";
+      const spoken = audioBlocked ? time - greetedAt : audio.currentTime;
+      const text = nearDesk && !audio.ended ? greetingCaption(spoken) : "";
       if (caption.textContent !== text) caption.textContent = text;
       if (!inReception) return;
 
@@ -168,7 +176,6 @@ export function installReceptionist(scene, redraw) {
       if (!active || reducedMotion) nextBlink = time + 3.6;
       else if (time > nextBlink + .13) nextBlink = time + 3 + Math.random() * 2;
       const blink = !reducedMotion && active && time >= nextBlink;
-      const spoken = audioBlocked ? time - greetedAt : audio.currentTime;
       const speaking = nearDesk && greetingMouth(spoken);
       let frame = attention > .48 ? 1 : 0;
       if (frame === 1 && blink) frame = 2;

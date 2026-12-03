@@ -376,6 +376,7 @@ function startExperience() {
     hint.textContent = swimming
       ? "WASD to swim · C to dive · Space to surface · E at ladder · Esc to pause"
       : currentRoom === "pool" ? "WASD to walk · Aim and click the ladder, or press E nearby · Esc to pause"
+      : currentRoom === "reception" ? "WASD to move · Aim and click · E to replay welcome at desk · Esc to pause"
       : "WASD to move · Mouse to look · Aim and click · Esc to pause";
     if (currentRoom === "pool") roomGuide.textContent = swimming
       ? "Select Swim to move. Use the ladder to get out."
@@ -515,6 +516,11 @@ function startExperience() {
       return;
     }
     if (!playing) return;
+    if (event.code === "KeyE" && !event.repeat && !flight && currentRoom === "reception"
+      && !event.ctrlKey && !event.altKey && !event.metaKey && receptionist.replay()) {
+      event.preventDefault();
+      return;
+    }
     if (event.code === "KeyE" && !event.repeat && !flight && selected?.userData.drawer) {
       event.preventDefault();
       activate(selected);
