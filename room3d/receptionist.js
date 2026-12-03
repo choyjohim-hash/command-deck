@@ -7,7 +7,7 @@ import { greeting, greetingMouth } from "./reception-dialogue.js";
 export const staff = { x: -8.10, z: -11.87, width: .56, depth: .60 };
 
 const media = new URL("models/", document.baseURI);
-const atlasUrl = new URL("receptionist-portrait.webp", media);
+const atlasUrl = new URL("receptionist-portrait.webp?v=iu-inspired", media);
 const speechUrl = new URL("reception-welcome.mp3", media);
 
 export function installReceptionist(scene, redraw) {
