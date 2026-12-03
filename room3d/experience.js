@@ -33,7 +33,7 @@ function startExperience() {
   const root = document.documentElement;
   RectAreaLightUniformsLib.init();
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-  const { scene, receptionScene, interactables, drawers, updateTank, updatePool, doors, flute, lid } = createRoom(() => { dirty = true; });
+  const { scene, receptionScene, deckScene, annexes, interactables, drawers, updateTank, updatePool, doors, flute, lid } = createRoom(() => { dirty = true; });
   const doorsByLocation = [
     { id: "reception", geometry: doors.reception, threshold: reception.threshold, axis: "z", across: "x", center: reception.center, room: reception },
     { id: "lounge", geometry: doors.lounge, threshold: listeningRoom.threshold, axis: "z", across: "x", center: 0, room: listeningRoom },
@@ -65,8 +65,9 @@ function startExperience() {
   let firstFrame = false;
   let firstFrameCost = 0;
   let upgradePending = false;
-  let receptionOnly = true;
-  const deferredRooms = new Set();
+  let warmupTimer;
+  let warmupIdle;
+  let deckPrepared = false;
   const localLights = [];
   scene.updateMatrixWorld(true);
   scene.traverse((object) => {
@@ -75,13 +76,6 @@ function startExperience() {
     const room = x >= trophyRoom.threshold && z < 0.9 ? "deck" : roomAt(x, z);
     localLights.push({ object, room });
   });
-
-  function showComplex() {
-    if (!receptionOnly) return;
-    receptionOnly = false;
-    for (const object of deferredRooms) object.visible = true;
-    deferredRooms.clear();
-  }
 
   let yaw = tourEntry.yaw;
   let pitch = 0.035;
@@ -450,7 +444,6 @@ function startExperience() {
     if (!root.classList.contains("room-3d")) return;
     const display = interactables.find((mesh) => mesh.userData.station?.id === event.detail.id);
     if (!display) return;
-    showComplex();
     if (holdingFlute) setHoldingFlute(false);
     event.preventDefault();
     setPlaying(false);
@@ -639,7 +632,6 @@ function startExperience() {
   }
 
   function setDoorOpen(door, open) {
-    if (open && door.id === "reception") showComplex();
     door.open = open;
     const button = doorButtons.find((item) => item.dataset.doorToggle === door.id);
     button.setAttribute("aria-pressed", String(open));
@@ -757,6 +749,41 @@ function startExperience() {
   root.classList.add("room-3d");
   destinations.hidden = false;
   updateRoomLabel();
+  function prepareDeck() {
+    if (deckPrepared || warmupTimer !== undefined || warmupIdle !== undefined) return;
+    const textures = new Set();
+    deckScene.traverse(({ material }) => {
+      for (const surface of Array.isArray(material) ? material : [material]) {
+        if (!surface) continue;
+        for (const value of Object.values(surface)) if (value?.isTexture) textures.add(value);
+      }
+    });
+    const pending = [...textures];
+    let cursor = 0;
+    let compiled = false;
+    const started = performance.now();
+    function schedule() {
+      if (window.requestIdleCallback) warmupIdle = window.requestIdleCallback(warm, { timeout: 300 });
+      else warmupTimer = window.setTimeout(warm, 35);
+    }
+    function warm() {
+      warmupTimer = warmupIdle = undefined;
+      if (!root.classList.contains("deck-tour") || currentRoom !== "reception" || doorsByLocation[0].open) return;
+      // Compile with the lobby's lighting, matching the view through the open door.
+      if (!compiled && (receptionist.ready || performance.now() - started > 700)) {
+        compiled = true;
+        renderer.compileAsync(deckScene, camera, scene).catch(() => {});
+      }
+      for (let i = 0; i < 2 && cursor < pending.length; i++, cursor++) {
+        const texture = pending[cursor];
+        if (texture.image && texture.version > 0) renderer.initTexture(texture);
+      }
+      deckPrepared = compiled && cursor === pending.length;
+      if (!deckPrepared) schedule();
+    }
+    schedule();
+  }
+
   function prepareFullLighting() {
     if (architecturalRenderer || upgradePending || firstFrameCost > 180 || currentRoom === "reception"
       || !root.classList.contains("deck-tour")) return;
@@ -783,6 +810,7 @@ function startExperience() {
   }
   document.addEventListener("portfolio-tour-enter", () => {
     dirty = true;
+    if (firstFrame) prepareDeck();
     prepareFullLighting();
   });
 
@@ -794,7 +822,7 @@ function startExperience() {
     for (const door of doorsByLocation) {
       const target = Number(door.open);
       if (door.progress === target) continue;
-      const step = motion.matches ? 1 : frameSeconds * 2.6;
+      const step = motion.matches ? 1 : (door.id === "reception" ? elapsed * 3.3 : frameSeconds * 2.6);
       door.progress += clamp(target - door.progress, -step, step);
       door.geometry.setProgress(door.progress);
       dirty = true;
@@ -839,13 +867,9 @@ function startExperience() {
     if (!dirty || (!poolVisible && !flight && !station && !warming)) return;
     if (playing && !flight) highlight(chooseAt(cursor.set(0, 0)));
     updateCamera();
-    if (receptionOnly) {
-      for (const object of scene.children) {
-        if (!object.visible || object === receptionScene || object === camera
-          || object === doors.reception.frame || object.isHemisphereLight) continue;
-        object.visible = false;
-        deferredRooms.add(object);
-      }
+    deckScene.visible = !inReception || !!station || doorsByLocation[0].progress > 0;
+    for (const [room, group] of Object.entries(annexes)) {
+      group.visible = currentRoom === room || (deckScene.visible && doorFor(room).progress > 0);
     }
     const litRoom = station ? "deck" : currentRoom;
     for (const { object, room } of localLights) object.visible = room === litRoom;
@@ -859,6 +883,7 @@ function startExperience() {
       // Use the slower of the draw and the next paint to choose the graphics tier.
       firstFrameCost = performance.now() - renderStarted > 180 ? 181 : -time;
       document.dispatchEvent(new Event("portfolio-first-frame"));
+      if (poolVisible) prepareDeck();
     }
   });
 
@@ -867,6 +892,8 @@ function startExperience() {
   });
   canvas.addEventListener("webglcontextlost", () => {
     renderer.setAnimationLoop(null);
+    if (warmupTimer !== undefined) window.clearTimeout(warmupTimer);
+    if (warmupIdle !== undefined) window.cancelIdleCallback(warmupIdle);
     receptionist.dispose();
     reflections?.dispose();
     architecturalRenderer?.dispose();

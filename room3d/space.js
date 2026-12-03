@@ -341,12 +341,17 @@ export function createRoom(onMaterialLoad) {
   for (const z of [-8.79, -6.51, -4.25, -1.97, 0.31, 2.58]) box(0.18, 3.33, 0.095, 7.2, windowY, z, black);
   box(0.44, 0.085, 11.54, 7.13, 0.943, windowZ, steel);
   const roomOptions = { scene, box, lamp, texture, pbr, photograph, interactables, drawers, redraw: onMaterialLoad };
-  const preReception = new Set(scene.children);
-  buildReception(roomOptions);
-  for (const child of scene.children.filter((item) => !preReception.has(item))) receptionScene.add(child);
-  const { flute, lid } = buildListeningRoom(roomOptions);
-  buildTrophyRoom(roomOptions);
-  const updatePool = buildPoolTerrace(roomOptions);
+  function collectRoom(group, build) {
+    const existing = new Set(scene.children);
+    const result = build(roomOptions);
+    for (const child of scene.children.filter((item) => !existing.has(item))) group.add(child);
+    return result;
+  }
+  collectRoom(receptionScene, buildReception);
+  const annexes = { lounge: new Group(), trophy: new Group(), pool: new Group() };
+  const { flute, lid } = collectRoom(annexes.lounge, buildListeningRoom);
+  collectRoom(annexes.trophy, buildTrophyRoom);
+  const updatePool = collectRoom(annexes.pool, buildPoolTerrace);
   box(0.34, 1.45, 5.35, poolTerrace.threshold, 4.16, poolTerrace.center, rib);
   box(0.42, 0.06, 5.12, poolTerrace.threshold, 3.41, poolTerrace.center, gold);
   for (const side of [-1, 1]) {
@@ -464,5 +469,14 @@ export function createRoom(onMaterialLoad) {
     alarm.lampMaterial.color.setHex(state.alarm === "active" ? 0xff805f
       : state.alarm === "acknowledged" ? 0xffc482 : 0x8bb0bf);
   }
-  return { scene, receptionScene, interactables, drawers, updateTank, updatePool, doors, flute, lid };
+  const deckScene = new Group();
+  for (const child of [...scene.children]) {
+    if (child !== receptionScene && child !== doors.reception.frame && !child.isHemisphereLight) {
+      deckScene.add(child);
+    }
+  }
+  scene.add(deckScene, ...Object.values(annexes));
+  deckScene.visible = false;
+  for (const annex of Object.values(annexes)) annex.visible = false;
+  return { scene, receptionScene, deckScene, annexes, interactables, drawers, updateTank, updatePool, doors, flute, lid };
 }
