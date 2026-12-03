@@ -6,10 +6,6 @@
     "build": "esbuild room3d=experience.js --bundle --format=esm --splitting --minify --target=es2022 --loader:.webp=dataurl --chunk-names=room-chunks/[name]-[hash] --outdir=../dist"
   },
   "dependencies": {
-    "@react-three/drei": "10.7.6",
-    "@react-three/fiber": "9.3.0",
-    "react": "19.1.1",
-    "react-dom": "19.1.1",
     "three": "0.180.0"
   },
   "devDependencies": {
