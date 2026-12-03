@@ -4,16 +4,42 @@ import {
 import { installShadowLight } from "./architectural-lighting.js";
 import { greeting, greetingMouth } from "./reception-dialogue.js";
 
-export const staff = { x: -8.10, z: -11.87, width: .56, depth: .60 };
+export const staff = { x: -8.03, z: -11.87, width: .36, depth: .60 };
 
 const media = new URL("models/", document.baseURI);
 const atlasUrl = new URL("receptionist-portrait.webp?v=iu-inspired", media);
+const turntableUrl = new URL("receptionist-turntable.webp", media);
 const speechUrl = new URL("reception-welcome.mp3", media);
+
+function drawBadge(context) {
+  context.save();
+  context.translate(165, 372);
+  context.rotate(-.085);
+  const brass = context.createLinearGradient(0, -12, 0, 12);
+  brass.addColorStop(0, "#e5cf9b");
+  brass.addColorStop(.48, "#b69150");
+  brass.addColorStop(1, "#c4a672");
+  context.shadowColor = "#34231fc0";
+  context.shadowBlur = 2.5;
+  context.shadowOffsetY = 2;
+  context.fillStyle = brass;
+  context.beginPath();
+  context.roundRect(-37, -11, 74, 22, 2);
+  context.fill();
+  context.shadowColor = "transparent";
+  context.fillStyle = "#2c2119";
+  context.font = "bold 11px sans-serif";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText("RECEPTION", 0, 1);
+  context.restore();
+}
 
 export function installReceptionist(scene, redraw) {
   const group = new Group();
   group.position.set(staff.x, 0, staff.z);
   const atlas = new Image();
+  const turntable = new Image();
   const audio = new Audio();
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d");
@@ -29,9 +55,12 @@ export function installReceptionist(scene, redraw) {
   group.visible = false;
   const abort = new AbortController();
   let ready = false;
+  let viewsReady = false;
   let width, height;
   let previousTime;
   let pose = -1;
+  let anglePose = 0;
+  let mirroredPose = false;
   let attention = 0;
   let nextBlink = 0;
   let approached = false;
@@ -39,12 +68,22 @@ export function installReceptionist(scene, redraw) {
   let playback = 0;
   let audioBlocked = false;
 
-  function drawFrame(frame) {
+  function drawFrame(frame, mirrored = false) {
+    const source = frame < 4 ? atlas : turntable;
+    const cell = frame % 4;
     context.clearRect(0, 0, width, height);
-    context.drawImage(atlas, frame % 2 * width, Math.floor(frame / 2) * height,
+    context.save();
+    if (mirrored) {
+      context.translate(width, 0);
+      context.scale(-1, 1);
+    }
+    context.drawImage(source, cell % 2 * width, Math.floor(cell / 2) * height,
       width, height, 0, 0, width, height);
+    context.restore();
+    if (frame < 4) drawBadge(context);
     texture.needsUpdate = true;
     pose = frame;
+    mirroredPose = mirrored;
     redraw();
   }
 
@@ -64,8 +103,14 @@ export function installReceptionist(scene, redraw) {
     scene.add(group);
     drawFrame(0);
     ready = true;
+    turntable.src = turntableUrl.href;
   };
   atlas.onerror = () => console.warn("Could not load the receptionist portrait.");
+  turntable.onload = () => {
+    viewsReady = turntable.naturalWidth === width * 2 && turntable.naturalHeight === height * 2;
+    redraw();
+  };
+  turntable.onerror = () => console.warn("Could not load the receptionist's side and rear views.");
   document.addEventListener("portfolio-first-frame", () => {
     atlas.src = atlasUrl.href;
     audio.preload = "auto";
@@ -103,11 +148,16 @@ export function installReceptionist(scene, redraw) {
       if (caption.textContent !== text) caption.textContent = text;
       if (!inReception) return;
 
-      const engaged = active && dx > .6 && distance < 3.25;
-      const heading = engaged ? MathUtils.clamp(Math.atan2(dx, dz), .92, 2.34) : 2.04;
+      const bearing = Math.atan2(dz, dx);
+      const orbit = Math.abs(bearing);
+      const engaged = active && orbit < 1.1 && distance < 3.25;
+      const heading = viewsReady ? Math.PI / 2 - bearing
+        : engaged ? MathUtils.clamp(Math.atan2(dx, dz), .92, 2.34) : 2.04;
       const ease = reducedMotion ? 1 : 1 - Math.exp(-8 * delta);
       attention = MathUtils.lerp(attention, Number(engaged), ease);
-      const turn = MathUtils.lerp(portrait.rotation.y, heading, ease);
+      // Follow the camera across the ±π seam without spinning the portrait around.
+      const gap = heading - portrait.rotation.y;
+      const turn = portrait.rotation.y + Math.atan2(Math.sin(gap), Math.cos(gap)) * ease;
       const lean = -.020 * (1 - attention);
       if (Math.abs(turn - portrait.rotation.y) > .001 || Math.abs(lean - portrait.rotation.z) > .001) {
         portrait.rotation.y = turn;
@@ -123,12 +173,28 @@ export function installReceptionist(scene, redraw) {
       let frame = attention > .48 ? 1 : 0;
       if (frame === 1 && blink) frame = 2;
       else if (frame === 1 && speaking && !reducedMotion) frame = 3;
-      if (pose !== frame) drawFrame(frame);
+      let mirrored = false;
+      if (viewsReady) {
+        // Hysteresis keeps the profile and rear frames stable at sector boundaries.
+        if (orbit > 2.86 || (anglePose === 3 && orbit > 2.72)) anglePose = 3;
+        else if (orbit > 2.18 || (anglePose === 2 && orbit > 2.04)) anglePose = 2;
+        else if (orbit > .99 || (anglePose === 1 && orbit > .87)) anglePose = 1;
+        else anglePose = 0;
+        if (anglePose === 1) frame = bearing > 0 ? 4 : 5;
+        if (anglePose === 2) {
+          frame = 7;
+          mirrored = bearing < 0;
+        }
+        if (anglePose === 3) frame = 6;
+      }
+      if (pose !== frame || mirroredPose !== mirrored) drawFrame(frame, mirrored);
     },
     dispose() {
       abort.abort();
       atlas.onload = null;
       atlas.onerror = null;
+      turntable.onload = null;
+      turntable.onerror = null;
       audio.pause();
       audio.removeAttribute("src");
       audio.load();

@@ -34,3 +34,4 @@ https://github.com/DanielSWolf/rhubarb-lip-sync
 
 Current receptionist: original fictional character generated with ImageGen for this tour. The transparent portrait atlas supplies idle, greeting, blink and open-mouth poses.
 The current portrait uses the TV10 photograph credited above as a reference for facial features and complexion.
+The side and rear views were generated from the portrait as a matching transparent image set. The tour draws the brass reception badge on the front-facing frames.
