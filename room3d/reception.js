@@ -74,6 +74,8 @@ export function buildReception({ scene, box, lamp, texture, pbr }) {
   }
   installAreaLight(scene, [center - 2.12, height - 0.13, midpoint], [center - 2.12, 0, midpoint],
     [0.11, 7.53], 0xffe9d3, 5.8);
+  installAreaLight(scene, [center - 3.41, 3.84, desk.z], [center - halfWidth, 1.96, desk.z],
+    [0.12, 2.9], 0xffddae, 5.3);
   for (const z of [-16.45, -11.37]) lamp(0xffe9d4, 22, center + 1.85, 3.88, z, 6.5);
   const pendantZ = -13.15;
   for (const [radius, drop] of [[.92, 3.59], [.59, 3.47]]) {

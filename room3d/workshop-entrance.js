@@ -25,7 +25,6 @@ export function buildWorkshopEntrance({ scene, box, lamp, pbr, texture, photogra
   scene.add(backdrop);
 
   box(halfWidth * 2, .18, depth + .08, center, -.09, mid, pavers);
-  box(33, .20, 11, center, -.28, end - 5.48, pavers);
   for (let offset = -3.84; offset <= 3.85; offset += 1.28) {
     box(.012, .003, depth, center + offset, .002, mid, joint);
   }
@@ -48,7 +47,7 @@ export function buildWorkshopEntrance({ scene, box, lamp, pbr, texture, photogra
     box(1.12, .024, .09, x, 3.89, threshold - 1.53, opal, scene, .009);
     lamp(0xffd5a0, 35, x, 3.74, threshold - 1.85, 7.25);
   }
-  lamp(0x9ebce0, 34, center, 4.2, end + 1.18, 9.0);
+  lamp(0xa2c1e8, 70, center, 4.4, end + 1.7, 11);
   const plaque = new Mesh(new PlaneGeometry(4.9, .55), new MeshBasicMaterial({
     map: texture(980, 110, (ctx, w, h) => {
       ctx.fillStyle = "#252b2b";
