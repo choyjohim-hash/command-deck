@@ -864,7 +864,7 @@ function startExperience() {
     const poolVisible = root.classList.contains("deck-tour");
     const inReception = currentRoom === "reception";
     const atEntrance = inReception || currentRoom === "outside";
-    receptionist.update(camera.position, inReception, poolVisible && inReception && !flight, time, motion.matches);
+    receptionist.update(camera.position, atEntrance, poolVisible && inReception && !flight, time, motion.matches);
     const underwater = swimming && camera.position.y < basin.waterY;
     if (swimming) root.classList.toggle("pool-submerged", underwater);
     if (poolVisible && time - previousWaterFrame >= (swimming ? 24 : 44)
@@ -887,7 +887,9 @@ function startExperience() {
       group.visible = currentRoom === room || (deckScene.visible && doorFor(room).progress > 0);
     }
     const litRoom = station ? "deck" : currentRoom;
-    for (const { object, room } of localLights) object.visible = room === litRoom || (room === "outside" && inReception);
+    for (const { object, room } of localLights) {
+      object.visible = room === litRoom || (atEntrance && (room === "reception" || room === "outside"));
+    }
     renderer.shadowMap.enabled = inReception ? receptionist.ready : !!architecturalRenderer;
     dirty = false;
     const renderStarted = performance.now();

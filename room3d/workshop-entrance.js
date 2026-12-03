@@ -38,7 +38,7 @@ export function buildWorkshopEntrance({ scene, box, lamp, pbr, texture, photogra
     box(.23, .51, depth, x, .255, mid, masonry, scene, .03);
     box(.32, .065, depth + .1, x, .546, mid, steel, scene, .012);
     box(.034, .027, depth - .5, x - side * .14, .304, mid, opal);
-    box(2.0, 4.30, .31, center + side * 3.60, 2.15, threshold + .025, masonry, scene, .012);
+    box(2.70, 4.30, .48, center + side * 3.94, 2.15, threshold - .14, masonry, scene, .012);
     box(.32, 3.89, .33, x - side * .23, 1.94, threshold - 2.44, steel, scene, .025);
   }
   box(9.4, .27, 2.75, center, 4.04, threshold - 1.24, steel, scene, .04);
