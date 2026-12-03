@@ -482,7 +482,7 @@ export function createRoom(onMaterialLoad) {
       deckScene.add(child);
     }
   }
-  const workshopSky = buildWorkshopCampus(pbr);
+  const workshopSky = buildWorkshopCampus(photograph);
   scene.add(deckScene, entranceScene, ...Object.values(annexes), workshopSky);
   deckScene.visible = false;
   for (const annex of Object.values(annexes)) annex.visible = false;
