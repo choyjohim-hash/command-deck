@@ -22,7 +22,7 @@
   <script src="room.js?v=tour-startup" defer></script>
   <script src="achievements.js" defer></script>
   <script src="intro.js" defer></script>
-  <script type="module" src="room3d.js?v=deck-door-performance"></script>
+  <script type="module" src="room3d.js?v=workshop-entrance"></script>
 </head>
 <body id="top">
   <a class="skip" href="#main">Skip to content</a>
@@ -68,6 +68,7 @@
         </div>
         <div class="room-menus">
           <nav class="room-destinations" aria-label="Rooms" hidden>
+            <button type="button" class="room-shortcut" data-room-shortcut="outside">Outside</button>
             <button type="button" class="room-shortcut" data-room-shortcut="reception">Reception</button>
             <button type="button" class="room-shortcut" data-room-shortcut="deck" aria-current="location">Command deck</button>
             <button type="button" class="room-shortcut" data-room-shortcut="lounge">Music lounge</button>
@@ -75,6 +76,7 @@
             <button type="button" class="room-shortcut" data-room-shortcut="pool">Pool terrace</button>
           </nav>
           <button type="button" class="room-shortcut door-toggle" data-door-toggle="reception" hidden aria-pressed="false">Open reception door</button>
+          <button type="button" class="room-shortcut door-toggle" data-door-toggle="outside" hidden aria-pressed="false">Open outside door</button>
           <button type="button" class="room-shortcut door-toggle" data-door-toggle="lounge" hidden aria-pressed="false">Open lounge door</button>
           <button type="button" class="room-shortcut door-toggle" data-door-toggle="trophy" hidden aria-pressed="false">Open trophy door</button>
           <button type="button" class="room-shortcut door-toggle" data-door-toggle="pool" hidden aria-pressed="false">Open terrace door</button>

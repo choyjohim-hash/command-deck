@@ -22,7 +22,7 @@ export function buildReception({ scene, box, lamp, texture, pbr }) {
     color: 0xc7c5bd, repeats: [2.75, 2.55], relief: 0.21, roughnessRange: [0.46, 0.74]
   });
   const plaster = pbr("plaster", {
-    color: 0xb6b7ad, repeats: [5.20, 2.55], relief: 0.39, roughnessRange: [0.76, 0.91]
+    color: 0xd6d0c1, repeats: [2.4, 1.7], relief: 0.10, roughnessRange: [0.34, 0.56], clearcoat: .19
   });
   const walnut = pbr("walnut", {
     color: 0xbfa386, relief: 0.29, roughnessRange: [0.47, 0.73]
@@ -48,15 +48,23 @@ export function buildReception({ scene, box, lamp, texture, pbr }) {
   box(2.45, .019, 5.2, center, .014, -14.0, runner, scene, .008).receiveShadow = true;
   for (const side of [-1, 1]) {
     const x = center + side * halfWidth;
-    box(0.18, height, depth, x, height / 2, midpoint, plaster).receiveShadow = true;
-    box(0.12, 0.13, depth, x - side * 0.12, 0.065, midpoint, frame);
-    for (let z = -16.88; z < -10.47; z += 0.31) {
-      if (side > 0 && z > -13.5) continue;
-      box(0.096, 3.82, 0.069, x - side * 0.15, 2.10, z, walnut, scene, 0.009);
+    box(0.18, height, depth, x, height / 2, midpoint, frame).receiveShadow = true;
+    const panelWidth = depth / 6;
+    for (let panel = 0; panel < 6; panel++) {
+      const z = end + (panel + .5) * panelWidth;
+      const finish = side < 0 && panel >= 2 ? walnut : plaster;
+      box(.05, 3.94, panelWidth - .018, x - side * .103, 2.18, z, finish, scene, .01).receiveShadow = true;
     }
+    box(.055, .038, depth, x - side * .139, 1.02, midpoint, bronze, scene, .007);
+    box(0.12, 0.13, depth, x - side * 0.12, 0.065, midpoint, frame);
   }
   box(width, 0.12, depth, center, height, midpoint, plaster);
-  box(width, height, 0.18, center, height / 2, end, plaster).receiveShadow = true;
+  const jambWidth = halfWidth - 2.54;
+  for (const side of [-1, 1]) {
+    box(jambWidth, height, .23, center + side * (2.54 + jambWidth / 2), height / 2, end, plaster).receiveShadow = true;
+    box(.16, 3.42, .30, center + side * 2.56, 1.71, end, bronze, scene, .012);
+  }
+  box(5.10, height - 3.36, .25, center, (height + 3.36) / 2, end, frame);
   for (const [x, w] of [[center - 3.50, 1.88], [center + 3.50, 1.88]]) {
     box(w, height, 0.18, x, height / 2, threshold - 0.15, plaster).receiveShadow = true;
   }
@@ -127,6 +135,15 @@ export function buildReception({ scene, box, lamp, texture, pbr }) {
     ctx.textBaseline = "middle";
     ctx.letterSpacing = "8px";
     ctx.fillText("RECEPTION", w / 2, h / 2);
+  });
+  sign(3.15, .43, center, 3.80, end + .18, 0, (ctx, w, h) => {
+    ctx.fillStyle = "#222a2b";
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#ede1cc";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "600 58px sans-serif";
+    ctx.fillText("OUTSIDE", w / 2, h / 2);
   });
   sign(3.65, 0.55, center, 3.66, threshold - 0.26, Math.PI, (ctx, w, h) => {
     ctx.fillStyle = "#222a2b";

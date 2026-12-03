@@ -15,10 +15,11 @@ import { buildTrophyRoom, trophyRoom } from "./trophy-room.js";
 import { buildPoolTerrace, poolTerrace } from "./pool-terrace.js";
 import { briefingSeats, buildCommandDeck, deckFurniture } from "./command-deck.js";
 import { buildOperatorDesk, buildPlantModel, chairFootprints } from "./deck-furniture.js";
-import { makeMaterialLibrary, monitorGlass } from "./architectural-materials.js";
+import { architecturalGlass, makeMaterialLibrary, monitorGlass } from "./architectural-materials.js";
 import { installAreaLight, installShadowLight } from "./architectural-lighting.js";
 import { buildPlantExterior } from "./plant-exterior.js";
 import { buildReception, reception } from "./reception.js";
+import { buildWorkshopEntrance, workshopEntrance } from "./workshop-entrance.js";
 
 export const plantWindow = { width: 11.42, height: 3.3, x: 7.30, y: 2.62, z: -3.11 };
 export const spawn = { x: 1.85, y: 1.72, z: 6.50, yaw: -0.43 };
@@ -348,6 +349,8 @@ export function createRoom(onMaterialLoad) {
     return result;
   }
   collectRoom(receptionScene, buildReception);
+  const entranceScene = new Group();
+  collectRoom(entranceScene, buildWorkshopEntrance);
   const annexes = { lounge: new Group(), trophy: new Group(), pool: new Group() };
   const { flute, lid } = collectRoom(annexes.lounge, buildListeningRoom);
   collectRoom(annexes.trophy, buildTrophyRoom);
@@ -387,8 +390,11 @@ export function createRoom(onMaterialLoad) {
     scene.add(sign);
   }
   const doorSpecs = { scene, box, interactables, panels, steel, rib };
+  const entranceGlass = architecturalGlass({ roughness: .12 });
+  entranceGlass.opacity = .085;
   const doors = {
     reception: buildSharedDoor({ ...doorSpecs, id: "reception", x: reception.center, z: reception.threshold }),
+    outside: buildSharedDoor({ ...doorSpecs, id: "outside", x: workshopEntrance.center, z: workshopEntrance.threshold, glass: entranceGlass }),
     lounge: buildSharedDoor({ ...doorSpecs, id: "lounge", z: listeningRoom.threshold }),
     trophy: buildSharedDoor({ ...doorSpecs, id: "trophy", x: trophyRoom.threshold, z: trophyRoom.center, angle: Math.PI / 2 }),
     pool: buildSharedDoor({ ...doorSpecs, id: "pool", x: poolTerrace.threshold, z: poolTerrace.center, angle: Math.PI / 2 })
@@ -471,12 +477,12 @@ export function createRoom(onMaterialLoad) {
   }
   const deckScene = new Group();
   for (const child of [...scene.children]) {
-    if (child !== receptionScene && child !== doors.reception.frame && !child.isHemisphereLight) {
+    if (child !== receptionScene && child !== doors.reception.frame && child !== doors.outside.frame && !child.isHemisphereLight) {
       deckScene.add(child);
     }
   }
-  scene.add(deckScene, ...Object.values(annexes));
+  scene.add(deckScene, entranceScene, ...Object.values(annexes));
   deckScene.visible = false;
   for (const annex of Object.values(annexes)) annex.visible = false;
-  return { scene, receptionScene, deckScene, annexes, interactables, drawers, updateTank, updatePool, doors, flute, lid };
+  return { scene, receptionScene, entranceScene, deckScene, annexes, interactables, drawers, updateTank, updatePool, doors, flute, lid };
 }

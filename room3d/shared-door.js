@@ -1,6 +1,6 @@
 import { Group, MeshBasicMaterial } from "three";
 
-export function buildSharedDoor({ scene, box, interactables, id, x = 0, z, angle = 0, panels, steel, rib }) {
+export function buildSharedDoor({ scene, box, interactables, id, x = 0, z, angle = 0, panels, steel, rib, glass }) {
   const frame = new Group();
   frame.position.set(x, 0, z);
   frame.rotation.y = angle;
@@ -12,11 +12,20 @@ export function buildSharedDoor({ scene, box, interactables, id, x = 0, z, angle
     const leaf = new Group();
     leaf.position.set(side * 1.265, 1.69, 0);
     frame.add(leaf);
-    const panel = box(2.52, 3.34, 0.145, 0, 0, 0, panels, leaf, 0.026);
+    const panel = glass
+      ? box(2.38, 3.18, .045, 0, 0, 0, glass, leaf)
+      : box(2.52, 3.34, 0.145, 0, 0, 0, panels, leaf, 0.026);
     panel.userData.door = id;
     interactables.push(panel);
+    if (glass) {
+      for (const edge of [-1, 1]) {
+        box(.095, 3.34, .145, edge * 1.22, 0, 0, steel, leaf, .012);
+        box(2.52, .095, .145, 0, edge * 1.62, 0, steel, leaf, .012);
+      }
+      box(2.34, .048, .07, 0, -.13, 0, steel, leaf, .006);
+    }
     for (const face of [-1, 1]) {
-      box(2.22, 2.78, 0.035, 0, 0, face * 0.079, rib, leaf, 0.014);
+      if (!glass) box(2.22, 2.78, 0.035, 0, 0, face * 0.079, rib, leaf, 0.014);
       box(0.24, 0.76, 0.025, -side * 0.96, -0.02, face * 0.105, panels, leaf, 0.017);
       const handle = box(0.13, 0.63, 0.142, -side * 0.96, -0.02, face * 0.145, steel, leaf, 0.034);
       handle.userData.door = id;

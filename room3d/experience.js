@@ -11,6 +11,7 @@ import { connectFluteKeys } from "./flute-voice.js";
 import { makeArchitecturalRenderer } from "./render-quality.js";
 import { reception, receptionFurniture } from "./reception.js";
 import { installReceptionist } from "./receptionist.js";
+import { workshopEntrance } from "./workshop-entrance.js";
 
 function startExperience() {
   const canvas = document.querySelector(".room-canvas");
@@ -33,9 +34,10 @@ function startExperience() {
   const root = document.documentElement;
   RectAreaLightUniformsLib.init();
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-  const { scene, receptionScene, deckScene, annexes, interactables, drawers, updateTank, updatePool, doors, flute, lid } = createRoom(() => { dirty = true; });
+  const { scene, receptionScene, entranceScene, deckScene, annexes, interactables, drawers, updateTank, updatePool, doors, flute, lid } = createRoom(() => { dirty = true; });
   const doorsByLocation = [
     { id: "reception", geometry: doors.reception, threshold: reception.threshold, axis: "z", across: "x", center: reception.center, room: reception },
+    { id: "outside", geometry: doors.outside, threshold: workshopEntrance.threshold, axis: "z", across: "x", center: workshopEntrance.center, room: workshopEntrance },
     { id: "lounge", geometry: doors.lounge, threshold: listeningRoom.threshold, axis: "z", across: "x", center: 0, room: listeningRoom },
     { id: "trophy", geometry: doors.trophy, threshold: trophyRoom.threshold, axis: "x", across: "z", center: trophyRoom.center, room: trophyRoom },
     { id: "pool", geometry: doors.pool, threshold: poolTerrace.threshold, axis: "x", across: "z", center: poolTerrace.center, room: poolTerrace }
@@ -577,6 +579,7 @@ function startExperience() {
   }
 
   function roomAt(x, z) {
+    if (z < workshopEntrance.threshold) return "outside";
     if (z < reception.threshold) return "reception";
     if (x < poolTerrace.threshold) return "pool";
     if (x > trophyRoom.threshold) return "trophy";
@@ -586,13 +589,14 @@ function startExperience() {
   function isWalkable(x, z, routeDoors = []) {
     const position = { x, z };
     const roomId = roomAt(x, z);
-    const furniture = { reception: receptionFurniture, trophy: trophyFurniture, lounge: loungeFurniture, pool: terraceObstacles, deck: obstacles }[roomId];
+    const furniture = { reception: receptionFurniture, trophy: trophyFurniture, lounge: loungeFurniture, pool: terraceObstacles, deck: obstacles }[roomId] ?? [];
     const occupied = furniture.some((item) => Math.abs(x - item.x) < item.width / 2 + 0.32
       && Math.abs(z - item.z) < item.depth / 2 + 0.32);
     if (occupied) return false;
     for (const door of doorsByLocation) {
       const { threshold, axis, across, center, geometry, room } = door;
-      if (roomId !== "deck" && roomId !== door.id) continue;
+      const connectingRoom = door.id === "outside" ? "reception" : "deck";
+      if (roomId !== connectingRoom && roomId !== door.id) continue;
       if (Math.abs(position[axis] - threshold) >= 0.43) continue;
       const offset = position[across] - center;
       if (Math.abs(offset) >= room.doorHalfWidth - 0.12 || (!routeDoors.includes(door) && !geometry.allowsPassage(offset))) return false;
@@ -600,7 +604,9 @@ function startExperience() {
     if (roomId === "trophy") return x < trophyRoom.end - 0.4 && Math.abs(z - trophyRoom.center) < trophyRoom.halfWidth - 0.36;
     if (roomId === "lounge") return z < listeningRoom.end - 0.4 && Math.abs(x) < listeningRoom.halfWidth - 0.36;
     if (roomId === "pool") return x > poolTerrace.end + 0.37 && z > poolTerrace.minZ + 0.36 && z < poolTerrace.maxZ - 0.36;
-    if (roomId === "reception") return z > reception.end + 0.36 && Math.abs(x - reception.center) < reception.halfWidth - 0.36;
+    if (roomId === "reception") return Math.abs(x - reception.center) < reception.halfWidth - 0.36;
+    if (roomId === "outside") return z > workshopEntrance.end + .42
+      && Math.abs(x - workshopEntrance.center) < workshopEntrance.halfWidth - .42;
     return true;
   }
 
@@ -609,7 +615,8 @@ function startExperience() {
     if (room !== currentRoom) {
       currentRoom = room;
       const guides = {
-        reception: "Walk up to the door or choose a room below.",
+        reception: "Command deck ahead. Workshop entrance behind you.",
+        outside: "Walk through the glass doors to reception.",
         deck: "Click a monitor or a console control.",
         lounge: "Pick up the flute or use the soundtrack panel.",
         trophy: "Click a display case to open its exhibit.",
@@ -666,11 +673,16 @@ function startExperience() {
       const entry = door ? door.room.entry : spawn;
       const destination = new Vector3(entry.x, entry.y, entry.z);
       const routeDoors = [doorFor(currentRoom), door].filter(Boolean);
+      if (currentRoom === "outside" || room === "outside") {
+        const otherRoom = currentRoom === "outside" ? room : currentRoom;
+        if (otherRoom === "reception") routeDoors.splice(routeDoors.indexOf(doorFor("reception")), 1);
+        else routeDoors.push(doorFor("reception"));
+      }
       const path = findWalkPath(camera.position.clone(), destination, (x, z) => isWalkable(x, z, routeDoors));
       if (!path) return;
       for (const menu of roomMenus) menu.open = false;
       for (const routeDoor of routeDoors) setDoorOpen(routeDoor, true);
-      const viewYaw = { reception: tourEntry.yaw, trophy: -Math.PI / 2, lounge: Math.PI, pool: Math.PI / 2, deck: spawn.yaw }[room];
+      const viewYaw = { reception: tourEntry.yaw, outside: workshopEntrance.entry.yaw, trophy: -Math.PI / 2, lounge: Math.PI, pool: Math.PI / 2, deck: spawn.yaw }[room];
       const rotation = new Quaternion().setFromEuler(heading.set(0.03, viewYaw, 0));
       const length = path.getLength();
       flyTo({ position: destination, rotation }, Math.max(1150, length * 220), () => {
@@ -785,11 +797,11 @@ function startExperience() {
   }
 
   function prepareFullLighting() {
-    if (architecturalRenderer || upgradePending || firstFrameCost > 180 || currentRoom === "reception"
+    if (architecturalRenderer || upgradePending || firstFrameCost > 180 || currentRoom === "reception" || currentRoom === "outside"
       || !root.classList.contains("deck-tour")) return;
     upgradePending = true;
     function finishLighting() {
-      if (currentRoom === "reception" || !root.classList.contains("deck-tour") || !root.classList.contains("room-3d")) {
+      if (currentRoom === "reception" || currentRoom === "outside" || !root.classList.contains("deck-tour") || !root.classList.contains("room-3d")) {
         upgradePending = false;
         return;
       }
@@ -851,6 +863,7 @@ function startExperience() {
     if (playing && !flight && (keys.size || velocity.lengthSq() || swimming)) move(elapsed, Math.min(0.25, frameSeconds));
     const poolVisible = root.classList.contains("deck-tour");
     const inReception = currentRoom === "reception";
+    const atEntrance = inReception || currentRoom === "outside";
     receptionist.update(camera.position, inReception, poolVisible && inReception && !flight, time, motion.matches);
     const underwater = swimming && camera.position.y < basin.waterY;
     if (swimming) root.classList.toggle("pool-submerged", underwater);
@@ -867,16 +880,18 @@ function startExperience() {
     if (!dirty || (!poolVisible && !flight && !station && !warming)) return;
     if (playing && !flight) highlight(chooseAt(cursor.set(0, 0)));
     updateCamera();
-    deckScene.visible = !inReception || !!station || doorsByLocation[0].progress > 0;
+    deckScene.visible = !atEntrance || !!station || doorFor("reception").progress > 0;
+    entranceScene.visible = atEntrance || doorFor("outside").progress > 0;
+    doors.outside.frame.visible = entranceScene.visible;
     for (const [room, group] of Object.entries(annexes)) {
       group.visible = currentRoom === room || (deckScene.visible && doorFor(room).progress > 0);
     }
     const litRoom = station ? "deck" : currentRoom;
-    for (const { object, room } of localLights) object.visible = room === litRoom;
+    for (const { object, room } of localLights) object.visible = room === litRoom || (room === "outside" && inReception);
     renderer.shadowMap.enabled = inReception ? receptionist.ready : !!architecturalRenderer;
     dirty = false;
     const renderStarted = performance.now();
-    if (architecturalRenderer) architecturalRenderer.render(playing || !!flight || transferring, elapsed, currentRoom === "reception");
+    if (architecturalRenderer) architecturalRenderer.render(playing || !!flight || transferring, elapsed, atEntrance);
     else renderer.render(scene, camera);
     if (!firstFrame) {
       firstFrame = true;
