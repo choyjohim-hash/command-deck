@@ -8,7 +8,7 @@ const wallCabinet = { x: -0.60, z: -8.34, width: 4.22, depth: 0.76 };
 const equipmentRack = { x: 2.28, z: -8.32, width: 1.23, depth: 0.87 };
 const serviceBench = { x: -6.65, z: 2.6, width: 0.84, depth: 3.55 };
 const calibrationBench = { x: -3.38, z: -3.76, width: 2.12, depth: .88 };
-const diagnosticsIsland = { x: -.22, z: -5.22, width: 2.66, depth: 1.28 };
+const diagnosticsIsland = { x: .12, z: 2.77, width: 2.66, depth: 1.28 };
 export const deckFurniture = [shiftConsole, shiftSeat, wallCabinet, equipmentRack, serviceBench, calibrationBench, diagnosticsIsland];
 
 export function buildCommandDeck({ scene, box, texture, lamp, steel, black, pbr }) {
@@ -42,7 +42,7 @@ export function buildCommandDeck({ scene, box, texture, lamp, steel, black, pbr 
   lamp(0xf6e6d0, 34, 5.13, 1.54, 2.12);
   lamp(0xf6e6d0, 30, 5.13, 1.54, -7.64);
   lamp(0xdbe7f4, 27, -.65, 3.75, -1.4, 6);
-  lamp(0xffe1bf, 25, -.22, 3.42, -5.30, 4.7);
+  lamp(0xffe1bf, 25, diagnosticsIsland.x, 3.42, diagnosticsIsland.z - .08, 4.7);
 
   const title = texture(980, 170, (ctx, w, h) => {
     ctx.fillStyle = "#222320";
