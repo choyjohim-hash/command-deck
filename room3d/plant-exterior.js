@@ -12,6 +12,8 @@ const point = (coordinates) => new Vector3(...coordinates);
 export function buildPlantExterior({ scene, box, steel, pbr, texture }) {
   const plant = new Group();
   plant.name = "Workshop process plant";
+  // Keep the process yard clear of the projecting trophy-room wing.
+  plant.position.z = -3.65;
   scene.add(plant);
 
   const stainless = steel.clone();

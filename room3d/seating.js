@@ -56,3 +56,24 @@ export function buildReceptionBench({ scene, box, item, upholstery, timber, meta
   }
   for (const x of [-.79,0,.79]) cushion(box, frame, upholstery, .776, item.width - .04, x, .45);
 }
+
+export function buildLoungeChair({ scene, box, item, timber, fabric }) {
+  const chair = new Group();
+  chair.position.set(item.x, 0, item.z);
+  chair.rotation.y = .28;
+  scene.add(chair);
+  const base = box(.70, .063, .69, 0, .36, 0, timber, chair, .025);
+  base.castShadow = base.receiveShadow = true;
+  cushion(box, chair, fabric, .66, .64, 0, .45);
+  const post = box(.67, .58, .055, 0, .67, -.30, timber, chair, .021);
+  post.rotation.x = .15;
+  const back = box(.64, .44, .132, 0, .69, -.24, fabric, chair, .049);
+  back.rotation.x = .15;
+  back.castShadow = true;
+  for (const x of [-.31, .31]) {
+    box(.046, .30, .045, x, .182, .26, timber, chair, .010).rotation.z = -x * .24;
+    box(.046, .48, .045, x, .244, -.27, timber, chair, .010).rotation.x = .17;
+    box(.050, .061, .65, x, .62, 0, timber, chair, .018).castShadow = true;
+    box(.037, .225, .042, x, .51, .245, timber, chair, .010);
+  }
+}

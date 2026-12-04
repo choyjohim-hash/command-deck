@@ -10,7 +10,8 @@ export const reception = {
 
 const desk = { x: -7.27, z: -12.12, width: 1.04, depth: 2.90 };
 const bench = { x: -1.20, z: -13.95, width: 0.76, depth: 2.40 };
-export const receptionFurniture = [desk, bench, staff];
+const sideTable = { x: -1.28, z: -15.58, width: .57, depth: .57 };
+export const receptionFurniture = [desk, bench, sideTable, staff];
 
 export function buildReception({ scene, box, lamp, texture, pbr }) {
   const { threshold, end, center, halfWidth } = reception;
@@ -118,6 +119,23 @@ export function buildReception({ scene, box, lamp, texture, pbr }) {
   plunger.position.y += .048;
   scene.add(plunger);
   buildReceptionBench({ scene, box, item: bench, upholstery, timber: walnut, metal: frame });
+  const { x: sideX, z: sideZ, width: sideWidth, depth: sideDepth } = sideTable;
+  solid(sideWidth, .06, sideDepth, sideX, .54, sideZ, walnut, .027);
+  solid(.32, .046, .31, sideX, .043, sideZ, frame, .018);
+  solid(.057, .48, .057, sideX, .286, sideZ, bronze, .009);
+  const tableLamp = [
+    [new CylinderGeometry(.107, .12, .031, 24), bronze, .585],
+    [new CylinderGeometry(.016, .021, .25, 20), bronze, .71],
+    [new CylinderGeometry(.082, .168, .205, 32, 1, true), plaster, .892],
+    [new SphereGeometry(.056, 16, 12), new MeshBasicMaterial({ color: 0xffdfb4 }), .857],
+  ];
+  for (const [geometry, surface, y] of tableLamp) {
+    const part = new Mesh(geometry, surface);
+    part.position.set(sideX + .04, y, sideZ - .06);
+    scene.add(part);
+  }
+  lamp(0xffc688, 4, sideX + .04, .80, sideZ - .06, 1.65);
+  solid(.16, .014, .20, sideX - .128, .582, sideZ + .102, frame, .004).rotation.y = .10;
 
   function sign(w, h, x, y, z, angle, draw) {
     box(w + 0.04, h + 0.04, 0.038, x, y, z, frame, scene, 0.009).rotation.y = angle;

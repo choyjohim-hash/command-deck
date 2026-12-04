@@ -11,7 +11,7 @@ import { connectFluteKeys } from "./flute-voice.js";
 import { makeArchitecturalRenderer } from "./render-quality.js";
 import { reception, receptionFurniture } from "./reception.js";
 import { installReceptionist } from "./receptionist.js";
-import { workshopEntrance } from "./workshop-entrance.js";
+import { forecourtFurniture, workshopEntrance } from "./workshop-entrance.js";
 
 export function startExperience() {
   const canvas = document.querySelector(".room-canvas");
@@ -674,7 +674,10 @@ export function startExperience() {
   function isWalkable(x, z, routeDoors = []) {
     const position = { x, z };
     const roomId = roomAt(x, z);
-    const furniture = { reception: receptionFurniture, trophy: trophyFurniture, lounge: loungeFurniture, pool: terraceObstacles, deck: obstacles }[roomId] ?? [];
+    const furniture = {
+      outside: forecourtFurniture, reception: receptionFurniture, trophy: trophyFurniture,
+      lounge: loungeFurniture, pool: terraceObstacles, deck: obstacles,
+    }[roomId];
     const occupied = furniture.some((item) => Math.abs(x - item.x) < item.width / 2 + 0.32
       && Math.abs(z - item.z) < item.depth / 2 + 0.32);
     if (occupied) return false;
@@ -1020,8 +1023,7 @@ export function startExperience() {
     updateCamera();
     const receptionDoor = doorFor("reception");
     deckScene.visible = !atEntrance || !!station || receptionDoor.progress > 0;
-    plantScene.visible = deckScene.visible && (currentRoom === "deck" || !!station
-      || (atEntrance ? receptionDoor.progress > 0 : doorFor(currentRoom)?.progress > 0));
+    plantScene.visible = deckScene.visible && (currentRoom === "deck" || !!station);
     entranceScene.visible = atEntrance || (currentRoom === "deck" && receptionDoor.progress > 0
       && Math.abs(camera.position.z - receptionDoor.threshold) < 4.5);
     doors.outside.frame.visible = entranceScene.visible;

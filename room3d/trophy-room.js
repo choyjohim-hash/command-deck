@@ -15,9 +15,14 @@ const exhibits = [
   { id: "music", label: "ABRSM Grade 6", category: "FLUTE PERFORMANCE" }
 ];
 
-export const trophyFurniture = exhibits.map((_, i) => ({
-  x: trophyRoom.threshold + 7.05, z: trophyRoom.center - (i - 1.5) * 1.96, width: 1.04, depth: 1.65
-}));
+export const trophyFurniture = exhibits.map((_, index) => {
+  const sideBay = index === 0 || index === exhibits.length - 1;
+  return {
+    x: trophyRoom.threshold + (sideBay ? 4.05 : 7.05),
+    z: trophyRoom.center - (index - 1.5) * 1.96,
+    width: 1.04, depth: 1.65,
+  };
+});
 
 export function buildTrophyRoom({ scene, box, lamp, texture, pbr, interactables }) {
   const room = new Group();
@@ -58,7 +63,8 @@ export function buildTrophyRoom({ scene, box, lamp, texture, pbr, interactables 
     box(8.8, 0.20, 0.34, 0, 4.05, z, slate, room, 0.035);
     box(5.85, 0.032, 0.048, 0, 3.94, z, glow, room);
     const x = trophyRoom.threshold + z;
-    if (z === 6.52) installAreaLight(scene, [x, 3.89, trophyRoom.center], [x, 0, trophyRoom.center], [0.18, 5.85], 0xffe3c4, 9);
+    if (z !== 1.52) installAreaLight(scene, [x, 3.89, trophyRoom.center], [x, 0, trophyRoom.center],
+      [0.18, 5.85], 0xffe3c4, z === 4.05 ? 7 : 9);
   }
   installShadowLight(scene, {
     color: 0xffe8d0, intensity: 75, origin: [13.95, 3.92, 5.7], aim: [15.08, 0.36, 5.7],
@@ -70,9 +76,9 @@ export function buildTrophyRoom({ scene, box, lamp, texture, pbr, interactables 
   heading.rotation.y = Math.PI;
   room.add(heading);
   for (const [index, exhibit] of exhibits.entries()) {
-    const x = (index - 1.5) * 1.96;
+    const placement = trophyFurniture[index];
     const pedestal = new Group();
-    pedestal.position.set(x, 0, 7.05);
+    pedestal.position.set(trophyRoom.center - placement.z, 0, placement.x - trophyRoom.threshold);
     pedestal.rotation.y = Math.PI;
     room.add(pedestal);
     buildExhibitCase({ box, parent: pedestal, veneer, frame, base: slate, fabric, light: glow });

@@ -6,16 +6,19 @@ import { installAreaLight, installShadowLight } from "./architectural-lighting.j
 import { installFurniture } from "./furniture-assets.js";
 import { buildAudioHousing, buildFluteCase } from "./museum-furniture.js";
 import { buildDrawer } from "./drawers.js";
+import { buildLoungeChair } from "./seating.js";
 
 export const listeningRoom = {
   threshold: 9.15, doorHalfWidth: 2.25, halfWidth: 5.95, end: 18.2,
   entry: { x: 0, y: 1.72, z: 10 }
 };
 
-const sofa = { x: -4.67, z: 14.32, width: 1.43, depth: 3.6 };
+const sofa = { x: -3.67, z: 14.25, width: 1.43, depth: 3.6 };
+const loungeChair = { x: -2.37, z: 11.71, width: .98, depth: .98 };
+const coffeeTable = { x: -1.78, z: 14.25, width: .76, depth: 1.50 };
 const casework = { x: 0, z: 17.34, width: 4.35, depth: 0.94 };
 const consoleDesk = { x: 3.86, z: 15.76, width: 2.68, depth: 0.94 };
-export const loungeFurniture = [sofa, casework, consoleDesk];
+export const loungeFurniture = [sofa, loungeChair, coffeeTable, casework, consoleDesk];
 
 export function buildListeningRoom({ scene, box, lamp, texture, photograph, pbr, interactables, drawers, redraw }) {
   const surface = (color, roughness = 0.82) => new MeshStandardMaterial({ color, roughness });
@@ -174,6 +177,20 @@ export function buildListeningRoom({ scene, box, lamp, texture, photograph, pbr,
     scene, file: "lounge-sofa", redraw, tint: 0x8d6e8b,
     placements: [{ x: sofa.x, z: sofa.z, yaw: Math.PI / 2, width: 3.49, depth: 1.27 }]
   });
+  buildLoungeChair({ scene, box, item: loungeChair, timber: wood, fabric: violet });
+  const { x: tableX, z: tableZ, width: tableWidth, depth: tableDepth } = coffeeTable;
+  const tabletop = box(tableWidth, .062, tableDepth, tableX, .42, tableZ, wood, scene, .03);
+  tabletop.castShadow = tabletop.receiveShadow = true;
+  for (const z of [tableZ - .57, tableZ + .57]) {
+    for (const x of [tableX - .26, tableX + .26]) {
+      box(.038, .37, .039, x, .20, z, brass, scene, .009).castShadow = true;
+    }
+    box(.57, .034, .038, tableX, .115, z, brass, scene, .007);
+  }
+  const sleeve = box(.26, .012, .26, tableX - .07, .46, tableZ - .35, lacquer, scene, .004);
+  sleeve.rotation.y = -.16;
+  box(.25, .011, .25, tableX - .04, .47, tableZ - .37, violet, scene, .004).rotation.y = .18;
+  box(.22, .025, .18, tableX + .02, .461, tableZ + .24, linen, scene, .005).rotation.y = -.12;
 
   const caseBase = faceRoom(0, 0.93, casework.z);
   const lid = new Group();

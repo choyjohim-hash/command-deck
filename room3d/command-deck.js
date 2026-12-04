@@ -1,4 +1,4 @@
-import { CylinderGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry } from "three";
+import { CatmullRomCurve3, CylinderGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, TubeGeometry, Vector3 } from "three";
 import { poolTerrace } from "./pool-terrace.js";
 import { buildBenchInstruments } from "./instrument-bench.js";
 
@@ -7,7 +7,8 @@ export const shiftSeat = { x: -0.66, z: -0.64, width: .88, depth: .94 };
 const wallCabinet = { x: -0.60, z: -8.34, width: 4.22, depth: 0.76 };
 const equipmentRack = { x: 2.28, z: -8.32, width: 1.23, depth: 0.87 };
 const serviceBench = { x: -6.65, z: 2.6, width: 0.84, depth: 3.55 };
-export const deckFurniture = [shiftConsole, shiftSeat, wallCabinet, equipmentRack, serviceBench];
+const calibrationBench = { x: -3.38, z: -3.76, width: 2.12, depth: .88 };
+export const deckFurniture = [shiftConsole, shiftSeat, wallCabinet, equipmentRack, serviceBench, calibrationBench];
 
 export function buildCommandDeck({ scene, box, texture, lamp, steel, black, pbr }) {
   const graphite = pbr("concrete", { color: 0x6a6860, roughness: 0.95, relief: 0.46, repeats: [0.65, 2.4] });
@@ -76,6 +77,48 @@ function furnishCommandDeck({ scene, box, texture, steel, black }) {
     scene.add(face);
     return face;
   };
+
+  const { x: calX, z: calZ, width: calWidth, depth: calDepth } = calibrationBench;
+  solid(calWidth, .067, calDepth, calX, .98, calZ, steel, .018);
+  solid(1.91, .058, .61, calX, .32, calZ, powderCoat);
+  for (const side of [-1, 1]) {
+    for (const edge of [-1, 1]) {
+      solid(.053, .94, .055, calX + side * .96, .49, calZ + edge * .375, powderCoat);
+      solid(.097, .029, .10, calX + side * .96, .029, calZ + edge * .375, rubber);
+    }
+    solid(1.99, .066, .052, calX, .905, calZ + side * .369, powderCoat);
+  }
+  solid(1.62, .40, .066, calX, 1.215, calZ - .354, powderCoat);
+  const strip = texture(690, 105, (ctx, w, h) => {
+    ctx.fillStyle = "#273237";
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#e3ddc6";
+    ctx.font = "bold 44px monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("INSTRUMENT CALIBRATION", w / 2, h / 2, w - 40);
+  });
+  graphic(1.55, .19, calX, 1.31, calZ - .318, strip);
+  solid(.76, .025, .45, calX + .54, 1.023, calZ + .045, rubber);
+  solid(.43, .115, .22, calX + .49, 1.094, calZ - .025, powderCoat);
+  solid(.36, .038, .16, calX + .51, 1.165, calZ + .005, black);
+  solid(.14, .006, .096, calX + .54, 1.187, calZ - .001, status, .004);
+  solid(.50, .29, .46, calX - .46, .494, calZ + .035, black);
+  solid(.34, .036, .06, calX - .46, .58, calZ + .278, steel);
+  const manifold = new Mesh(new CylinderGeometry(.028, .028, .63, 20), steel);
+  manifold.position.set(calX - .46, 1.102, calZ + .012);
+  manifold.rotation.z = Math.PI / 2;
+  scene.add(manifold);
+  for (const offset of [-.64, -.36]) {
+    const body = new Mesh(new CylinderGeometry(.041, .039, .10, 16), steel);
+    body.position.set(calX + offset, 1.15, calZ + .012);
+    scene.add(body);
+    solid(.12, .018, .061, calX + offset, 1.207, calZ + .012, rubber);
+  }
+  const hose = new CatmullRomCurve3([
+    [-.16, 1.102, .012], [-.08, 1.099, .041], [.02, 1.045, .18], [.21, 1.048, .21], [.34, 1.09, .08],
+  ].map(([x, y, z]) => new Vector3(calX + x, y, calZ + z)));
+  scene.add(new Mesh(new TubeGeometry(hose, 20, .012, 8, false), rubber));
 
   const { x: wallX, z: wallZ, width: wallWidth } = wallCabinet;
   solid(wallWidth, 1.31, 0.11, wallX, 2.24, -8.82, powderCoat, 0.037);

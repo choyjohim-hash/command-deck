@@ -19,7 +19,8 @@ export const poolLadder = {
   water: { x: ladderX, y: 0.11, z: farEdge - 0.53 }
 };
 const loungers = [-16.44, -13.45].map((x) => ({ x, z: 7.66, width: 2.02, depth: 0.78 }));
-export const terraceObstacles = [basin, ...loungers];
+const towelStand = { x: -9.18, z: 8.25, width: .71, depth: .58 };
+export const terraceObstacles = [basin, ...loungers, towelStand];
 
 export function buildPoolTerrace({ scene, box, lamp, pbr, interactables }) {
   const stone = pbr("concrete", { color: 0x9f9a89, roughnessRange: [0.71, 0.96], relief: 0.43, repeats: [3, 2] });
@@ -220,6 +221,21 @@ export function buildPoolTerrace({ scene, box, lamp, pbr, interactables }) {
   box(0.045, 0.045, maxZ - minZ, end, 1.08, (minZ + maxZ) / 2, metal);
   for (let post = minZ; post < maxZ; post += 1.4) box(0.044, 1.04, 0.044, end, 0.57, post, metal);
   for (const item of loungers) buildTerraceLounger({ scene, box, item, cloth, metal });
+  const { x: towelX, z: towelZ, width: towelWidth, depth: towelDepth } = towelStand;
+  for (const x of [towelX - .30, towelX + .30]) {
+    for (const z of [towelZ - .23, towelZ + .23]) {
+      box(.038, .90, .038, x, .455, z, metal, scene, .007).castShadow = true;
+    }
+  }
+  const shelfWood = pbr("walnut", { color: 0xa0805d, roughness: .74, relief: .24 });
+  for (const y of [.22, .51, .865]) {
+    box(towelWidth, .044, towelDepth, towelX, y, towelZ, shelfWood, scene, .010).receiveShadow = true;
+  }
+  const towelFabric = pbr("wool", { color: 0xe9e6d4, repeats: [2, 2], roughness: .93, relief: .30 });
+  for (const [offset, y] of [[-.13, .57], [.13, .57], [-.13, .629], [-.13, .925], [.13, .925], [.13, .984]]) {
+    const towel = box(.24, .058, .33, towelX + offset, y, towelZ + .012, towelFabric, scene, .026);
+    towel.castShadow = towel.receiveShadow = true;
+  }
   for (const bx of [-19.6, -11.8]) {
     box(0.19, 0.83, 0.19, bx, 0.41, 8.64, metal, scene, 0.025);
     box(0.16, 0.15, 0.16, bx, 0.73, 8.64, light, scene, 0.018);
