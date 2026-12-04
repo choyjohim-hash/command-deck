@@ -78,10 +78,11 @@ export function buildPlantWalk({ plant, box, texture, steel }) {
   const markers = [
     { x: 13.13, z: -1.96, angle: Math.PI / 2, title: "01  SURGE VESSEL", subtitle: "T-101  /  LEVEL GAUGE" },
     { x: 11.1, z: -5.65, angle: 0, title: "02  PIPE RACK", subtitle: "PIPEWORK & SUPPORTS" },
-    { x: 9.40, z: -12.16, angle: -Math.PI / 2, title: "03  COLUMN BAY", subtitle: "END OF INSPECTION WALK" },
+    { x: 8.73, z: columnWalk.north - .08, angle: 0, title: "03  COLUMN BAY", subtitle: "LOOK RIGHT TO INSPECT", height: 1.68 },
   ];
-  for (const { x, z, angle, title, subtitle } of markers) {
-    place(.055, .49, .055, x, 1.21, z, steel);
+  for (const { x, z, angle, title, subtitle, height = 1.42 } of markers) {
+    place(.055, height - .96, .055, x, (height + .96) / 2, z, steel);
+    if (z < columnWalk.north) place(.055, .06, .13, x, 1.05, z + .04, steel);
     const map = texture(480, 174, (ctx, w, h) => {
       ctx.fillStyle = "#18272c";
       ctx.fillRect(0, 0, w, h);
@@ -94,7 +95,7 @@ export function buildPlantWalk({ plant, box, texture, steel }) {
     });
     const sign = new Mesh(new PlaneGeometry(.65, .237), new MeshBasicMaterial({ map, toneMapped: false }));
     sign.rotation.y = angle;
-    sign.position.set(x + Math.sin(angle) * .04, 1.42, z + Math.cos(angle) * .04 - plant.position.z);
+    sign.position.set(x + Math.sin(angle) * .04, height, z + Math.cos(angle) * .04 - plant.position.z);
     plant.add(sign);
     const light = new PointLight(0xffd6a0, 12, 3.2, 2);
     light.position.set(x, 1.90, z - plant.position.z);
