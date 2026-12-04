@@ -8,7 +8,8 @@ const wallCabinet = { x: -0.60, z: -8.34, width: 4.22, depth: 0.76 };
 const equipmentRack = { x: 2.28, z: -8.32, width: 1.23, depth: 0.87 };
 const serviceBench = { x: -6.65, z: 2.6, width: 0.84, depth: 3.55 };
 const calibrationBench = { x: -3.38, z: -3.76, width: 2.12, depth: .88 };
-export const deckFurniture = [shiftConsole, shiftSeat, wallCabinet, equipmentRack, serviceBench, calibrationBench];
+const diagnosticsIsland = { x: -.22, z: -5.22, width: 2.66, depth: 1.28 };
+export const deckFurniture = [shiftConsole, shiftSeat, wallCabinet, equipmentRack, serviceBench, calibrationBench, diagnosticsIsland];
 
 export function buildCommandDeck({ scene, box, texture, lamp, steel, black, pbr }) {
   const graphite = pbr("concrete", { color: 0x6a6860, roughness: 0.95, relief: 0.46, repeats: [0.65, 2.4] });
@@ -41,6 +42,7 @@ export function buildCommandDeck({ scene, box, texture, lamp, steel, black, pbr 
   lamp(0xf6e6d0, 34, 5.13, 1.54, 2.12);
   lamp(0xf6e6d0, 30, 5.13, 1.54, -7.64);
   lamp(0xdbe7f4, 27, -.65, 3.75, -1.4, 6);
+  lamp(0xffe1bf, 25, -.22, 3.42, -5.30, 4.7);
 
   const title = texture(980, 170, (ctx, w, h) => {
     ctx.fillStyle = "#222320";
@@ -119,6 +121,75 @@ function furnishCommandDeck({ scene, box, texture, steel, black }) {
     [-.16, 1.102, .012], [-.08, 1.099, .041], [.02, 1.045, .18], [.21, 1.048, .21], [.34, 1.09, .08],
   ].map(([x, y, z]) => new Vector3(calX + x, y, calZ + z)));
   scene.add(new Mesh(new TubeGeometry(hose, 20, .012, 8, false), rubber));
+
+  const { x: diagX, z: diagZ, width: diagWidth, depth: diagDepth } = diagnosticsIsland;
+  solid(diagWidth, .080, diagDepth, diagX, .99, diagZ, steel, .021);
+  solid(diagWidth - .13, .095, diagDepth - .13, diagX, .902, diagZ, powderCoat);
+  for (const side of [-1, 1]) {
+    const supportX = diagX + side * 1.02;
+    solid(.47, .81, .90, supportX, .48, diagZ, powderCoat, .020);
+    solid(.41, .093, .81, supportX, .06, diagZ, rubber);
+    for (const y of [.30, .54, .77]) {
+      solid(.40, .21, .038, supportX, y, diagZ + .464, black);
+      solid(.13, .023, .027, supportX, y + .054, diagZ + .492, steel, .007);
+    }
+  }
+  const instrumentX = diagX - .73;
+  solid(.98, .67, .43, instrumentX, 1.367, diagZ - .245, black, .023);
+  solid(.89, .59, .044, instrumentX, 1.373, diagZ - .010, powderCoat);
+  const trace = texture(512, 238, (c, w, h) => {
+    c.fillStyle = "#101e23";
+    c.fillRect(0, 0, w, h);
+    c.strokeStyle = "#24454c";
+    c.lineWidth = 1;
+    c.beginPath();
+    for (let x = 18; x < w; x += 37) { c.moveTo(x, 55); c.lineTo(x, h - 17); }
+    for (let y = 55; y < h; y += 35) { c.moveTo(18, y); c.lineTo(w - 17, y); }
+    c.stroke();
+    c.fillStyle = "#c1dcdc";
+    c.font = "20px monospace";
+    c.fillText("REFERENCE WAVEFORM", 18, 34);
+    c.strokeStyle = "#8cdbc9";
+    c.lineWidth = 3;
+    c.beginPath();
+    for (let x = 18; x < w - 17; x++) c.lineTo(x, 140 - 43 * Math.sin((x - 18) / 33));
+    c.stroke();
+  });
+  graphic(.72, .335, instrumentX, 1.442, diagZ + .014, trace);
+  for (let index = 0; index < 5; index++) {
+    const jack = new Mesh(new CylinderGeometry(.026, .026, .039, 16), index % 2 ? steel : rubber);
+    jack.rotation.x = Math.PI / 2;
+    jack.position.set(instrumentX + (index - 2) * .128, 1.171, diagZ + .024);
+    scene.add(jack);
+  }
+
+  const ioX = diagX + .53;
+  solid(1.09, .128, .45, ioX, 1.094, diagZ - .132, black, .020);
+  solid(1.04, .087, .025, ioX, 1.094, diagZ + .101, powderCoat, .004);
+  for (let index = 0; index < 8; index++) {
+    const portX = ioX - .37 + index * .092;
+    solid(.056, .036, .015, portX, 1.081, diagZ + .118, rubber, .002);
+    solid(.015, .008, .006, portX, 1.116, diagZ + .117, index < 4 ? status : rubber, 0);
+  }
+  const patchLead = new MeshStandardMaterial({ color: 0x526e88, roughness: .64 });
+  for (const offset of [-.21, -.08, .05]) {
+    const cable = new CatmullRomCurve3([
+      [offset, 1.081, .129], [offset, 1.052, .21], [offset + .09, 1.038, .32],
+      [offset + .31, 1.044, .37], [offset + .42, 1.067, .29],
+    ].map(([x, y, z]) => new Vector3(ioX + x, y, diagZ + z)));
+    scene.add(new Mesh(new TubeGeometry(cable, 14, .007, 7, false), patchLead));
+  }
+  const benchLabel = texture(620, 92, (ctx, w, h) => {
+    ctx.fillStyle = "#232f35";
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#e3ddc6";
+    ctx.font = "bold 40px monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("OT DIAGNOSTICS", w / 2, h / 2);
+  });
+  solid(1.20, .15, .035, diagX, .79, diagZ + .61, black);
+  graphic(1.16, .128, diagX, .79, diagZ + .631, benchLabel);
 
   const { x: wallX, z: wallZ, width: wallWidth } = wallCabinet;
   solid(wallWidth, 1.31, 0.11, wallX, 2.24, -8.82, powderCoat, 0.037);
