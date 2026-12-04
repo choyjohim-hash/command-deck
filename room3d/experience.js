@@ -150,13 +150,13 @@ export function startExperience() {
   }
 
   function screenPose(display) {
-    const { id, w, h, angle } = display.userData.station;
+    const { id, w, h, angle, hologram } = display.userData.station;
     const vertical = Math.tan(camera.fov * Math.PI / 360);
     const showDesk = id === "telemetry" && canvas.clientWidth >= 820 && camera.aspect >= 1;
     const width = showDesk ? deskPanel.width : w;
     const height = showDesk ? deskPanel.height : h;
     const fit = Math.max(width / (2 * vertical * camera.aspect * 0.94), height / (2 * vertical * 0.82));
-    const distance = angle ? Math.min(5.65, fit) : fit;
+    const distance = hologram ? fit + .24 : angle ? Math.min(5.65, fit) : fit;
     const rotation = display.getWorldQuaternion(new Quaternion());
     const position = display.getWorldPosition(new Vector3())
       .add(new Vector3(0, 0, distance).applyQuaternion(rotation));
@@ -212,12 +212,13 @@ export function startExperience() {
   function presentScreen() {
     if (!station) return;
     updateCamera();
-    const { id, w, h } = station.userData.station;
-    const upper = station.localToWorld(new Vector3(-w / 2, h / 2, 0)).project(camera);
-    const lower = station.localToWorld(new Vector3(w / 2, -h / 2, 0)).project(camera);
+    const { id, w, h, hologram } = station.userData.station;
+    const depth = hologram ? .24 : 0;
+    const upper = station.localToWorld(new Vector3(-w / 2, h / 2, depth)).project(camera);
+    const lower = station.localToWorld(new Vector3(w / 2, -h / 2, depth)).project(camera);
     document.dispatchEvent(new CustomEvent("portfolio-screen-ready", {
       detail: {
-        id,
+        id, hologram,
         left: (upper.x + 1) * canvas.clientWidth / 2,
         top: (1 - upper.y) * canvas.clientHeight / 2,
         width: (lower.x - upper.x) * canvas.clientWidth / 2,
@@ -700,7 +701,7 @@ export function startExperience() {
       const guides = {
         reception: "Command deck ahead. Workshop entrance behind you.",
         outside: "Walk through the glass doors to reception.",
-        deck: "Click a monitor or a console control.",
+        deck: "Click a screen to open it. The instrument bench is by the terrace door.",
         lounge: "Pick up the flute or use the soundtrack panel.",
         trophy: "Click a display case to open its exhibit.",
         pool: "Walk around the pool or head back through the terrace door."

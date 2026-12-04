@@ -21,6 +21,7 @@ import { buildPlantExterior } from "./plant-exterior.js";
 import { buildReception, reception } from "./reception.js";
 import { buildWorkshopEntrance, workshopEntrance } from "./workshop-entrance.js";
 import { buildWorkshopCampus } from "./workshop-campus.js";
+import { buildCurvedDisplay } from "./control-display.js";
 
 export const plantWindow = { width: 11.42, height: 3.3, x: 7.30, y: 2.62, z: -3.11 };
 export const spawn = { x: 1.85, y: 1.72, z: 6.50, yaw: -0.43 };
@@ -52,33 +53,34 @@ function texture(width, height, draw) {
 function screenTexture(station) {
   return texture(1024, 420, (ctx, width, height) => {
     const bg = ctx.createLinearGradient(0, 0, width, height);
-    bg.addColorStop(0, "#132d31");
-    bg.addColorStop(1, "#081515");
+    bg.addColorStop(0, "#262e33");
+    bg.addColorStop(1, "#171e24");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, width, height);
-    ctx.strokeStyle = "#5edcea28";
+    ctx.strokeStyle = "#adbec520";
     ctx.lineWidth = 1;
     for (let x = 16; x < width; x += 26) { ctx.beginPath(); ctx.moveTo(x, 115); ctx.lineTo(x, 394); ctx.stroke(); }
     for (let y = 115; y < 400; y += 24) { ctx.beginPath(); ctx.moveTo(16, y); ctx.lineTo(1008, y); ctx.stroke(); }
-    ctx.strokeStyle = "#5eafca";
-    ctx.strokeRect(13, 13, width - 26, height - 26);
-    ctx.fillStyle = "#80d9e6";
+    ctx.fillStyle = "#36474f";
+    ctx.fillRect(0, 0, width, 56);
+    ctx.strokeStyle = "#66777b";
+    ctx.strokeRect(16, 115, width - 32, 270);
+    ctx.fillStyle = "#c1cdd0";
     ctx.font = "24px monospace";
-    ctx.fillText(station.subtitle, 35, 45);
-    ctx.font = "bold 54px sans-serif";
+    ctx.fillText(station.subtitle, 34, 37);
+    ctx.font = "600 36px sans-serif";
     ctx.fillStyle = "#e4faff";
-    ctx.fillText(station.title, 33, 104);
-    ctx.beginPath(); ctx.arc(975, 52, 9, 0, Math.PI * 2);
-    ctx.fillStyle = "#96faf0"; ctx.fill();
-    ctx.strokeStyle = "#60e0ed";
-    ctx.fillStyle = "#4eafcb21";
-    ctx.lineWidth = 4;
-    ctx.shadowColor = "#50d3e9";
-    ctx.shadowBlur = 2;
+    ctx.fillText(station.title, 33, 96);
+    ctx.font = "20px monospace";
+    ctx.fillStyle = "#d4dfdf";
+    ctx.fillText("WORKSHOP  /  SIM", 798, 38);
+    ctx.strokeStyle = "#b9cbce";
+    ctx.fillStyle = "#60777d33";
+    ctx.lineWidth = 3;
     if (station.kind === "process") {
       ctx.beginPath(); ctx.moveTo(90, 249); ctx.lineTo(901, 249); ctx.stroke();
       for (const x of [180, 445, 710]) {
-        ctx.fillStyle = "#0e2839";
+        ctx.fillStyle = "#35444a";
         ctx.beginPath(); ctx.roundRect(x, 165, 105, 174, 28); ctx.fill(); ctx.stroke();
         for (const y of [202, 250, 295]) { ctx.beginPath(); ctx.arc(x + 105, y, 7, 0, Math.PI * 2); ctx.stroke(); }
       }
@@ -96,7 +98,7 @@ function screenTexture(station) {
       ctx.beginPath(); ctx.moveTo(112, 252); ctx.lineTo(897, 252); ctx.stroke();
       for (let i = 0; i < 4; i += 1) {
         const x = 118 + i * 215;
-        ctx.fillStyle = "#143745";
+        ctx.fillStyle = "#34454a";
         ctx.fillRect(x, 198, 140, 108);
         ctx.strokeRect(x, 198, 140, 108);
         ctx.fillStyle = "#d2f9fe";
@@ -111,9 +113,14 @@ function screenTexture(station) {
         }
       }
     } else {
-      ctx.textAlign = "center";
-      ctx.font = "bold 134px sans-serif";
-      ctx.strokeText("JC", 512, 314);
+      ctx.font = "24px monospace";
+      for (const [i, label] of ["OPERATOR PROFILE", "DOCUMENT REGISTER", "PROJECT REFERENCES"].entries()) {
+        const row = 156 + i * 68;
+        ctx.fillStyle = i % 2 ? "#253139" : "#303e46";
+        ctx.fillRect(35, row, 954, 52);
+        ctx.fillStyle = "#cad4d6";
+        ctx.fillText("0" + (i + 1) + "    " + label, 57, row + 35);
+      }
     }
   });
 }
@@ -432,7 +439,9 @@ export function createRoom(onMaterialLoad) {
     interactables, drawers, shiftSeat, redraw: onMaterialLoad }));
   interactables.push(buildPlantModel({ scene, box, location: modelStand, steel, rib, black }));
 
-  for (const station of stations) {
+  interactables.push(...buildCurvedDisplay({ scene, box, black, rib, stations: stations.slice(0, -1), screenTexture }));
+  {
+    const station = stations.at(-1);
     const group = new Group();
     group.position.set(station.x, station.y, station.z);
     group.rotation.order = "YXZ";
@@ -458,10 +467,8 @@ export function createRoom(onMaterialLoad) {
     screenGlass.position.z = 0.0365;
     group.add(screenGlass);
     interactables.push(display);
-    if (station.id === "telemetry") {
-      liveDisplay = display.material.map;
-      installPanel(group);
-    }
+    liveDisplay = display.material.map;
+    installPanel(group);
   }
   function updateTank(state) {
     liveMonitor(liveDisplay, state);

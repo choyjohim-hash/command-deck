@@ -1,5 +1,6 @@
 import { CylinderGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry } from "three";
 import { poolTerrace } from "./pool-terrace.js";
+import { buildBenchInstruments } from "./instrument-bench.js";
 
 const shiftConsole = { x: -0.66, z: -1.72, width: 2.22, depth: 1.00 };
 export const shiftSeat = { x: -0.66, z: -0.64, width: .88, depth: .94 };
@@ -157,11 +158,7 @@ function furnishCommandDeck({ scene, box, texture, steel, black }) {
     box(0.033, 0.51, 1.07, benchX + 0.38, 0.51, benchZ + offset, black, scene, 0.012);
     box(0.048, 0.018, 0.29, benchX + 0.41, 0.72, benchZ + offset, steel, scene, 0.009);
   }
-  for (const offset of [-1.14, 0.73]) {
-    box(0.46, 0.295, 0.59, benchX + 0.02, 1.16, benchZ + offset, black, scene, 0.037);
-    box(0.018, 0.18, 0.42, benchX + 0.26, 1.17, benchZ + offset, powderCoat, scene, 0.013);
-    box(0.019, 0.028, 0.045, benchX + 0.275, 1.22, benchZ + offset - 0.15, status, scene, 0.005);
-  }
+  const updateInstruments = buildBenchInstruments({ scene, box, texture, steel, black, powderCoat, bench: serviceBench });
 
   return {
     display, alarmDisplay,
@@ -172,6 +169,7 @@ function furnishCommandDeck({ scene, box, texture, steel, black }) {
       const alarm = alarmMap.image;
       drawShiftStatus(alarm.getContext("2d"), alarm.width, alarm.height, state);
       alarmMap.needsUpdate = true;
+      updateInstruments(state);
     }
   };
 }
