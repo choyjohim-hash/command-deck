@@ -1,8 +1,16 @@
 (() => {
   const monitor = document.querySelector("#telemetry");
-  const canvas = monitor.querySelector("canvas");
-  const context = canvas.getContext("2d");
   const controls = monitor.querySelector(".tank-controls");
+  const diagnostics = document.querySelector("#ot-diagnostics");
+  const plots = [monitor, diagnostics].map(section => section.querySelector(".trend canvas"));
+  const diagnosticsOutput = {
+    level: diagnostics.querySelector("[data-diagnostics-level]"),
+    reported: diagnostics.querySelector("[data-diagnostics-reported]"),
+    age: diagnostics.querySelector("[data-diagnostics-age]"),
+    setpoint: diagnostics.querySelector("[data-diagnostics-setpoint]"),
+    status: diagnostics.querySelector("[data-diagnostics-status]"),
+    hold: diagnostics.querySelector("[data-diagnostics-hold]"),
+  };
   const indicator = monitor.querySelector("#indicator");
   const status = monitor.querySelector("#telemetry-status");
   const output = {
@@ -10,7 +18,7 @@
     level: monitor.querySelector("#tank-level"),
     reported: monitor.querySelector("#tank-reported")
   };
-  const buttons = [...controls.querySelectorAll("[data-tank-action]")];
+  const buttons = [...document.querySelectorAll("#telemetry [data-tank-action], #ot-diagnostics [data-tank-action]")];
   const tank = new TankModel();
   const samplePeriod = 0.2;
   const duration = 30;
@@ -19,8 +27,9 @@
     setpoint: tank.setpoint, level: tank.level, reported: tank.reported
   }));
 
-  function drawTrend() {
+  function drawTrend(canvas) {
     const bounds = canvas.getBoundingClientRect();
+    const context = canvas.getContext("2d");
     if (!context || bounds.width < 70 || bounds.height < 40) return;
     const scale = Math.min(window.devicePixelRatio || 1, 2);
     const width = Math.round(bounds.width * scale);
@@ -69,6 +78,10 @@
     context.setLineDash([]);
   }
 
+  function drawTrends() {
+    for (const plot of plots) drawTrend(plot);
+  }
+
   function publish() {
     output.setpoint.value = `${tank.setpoint}%`;
     output.level.value = `${tank.level.toFixed(1)}%`;
@@ -83,13 +96,22 @@
       ? alarms.map(([name, acknowledged]) => acknowledged ? `${name} · acknowledged` : name).join(" / ")
       : "No active alarms";
     if (status.textContent !== alarmText) status.textContent = alarmText;
+    diagnostics.dataset.state = monitor.dataset.state;
+    diagnosticsOutput.level.value = output.level.value;
+    diagnosticsOutput.reported.value = output.reported.value;
+    diagnosticsOutput.age.value = `${tank.reportAge.toFixed(1)} s`;
+    diagnosticsOutput.setpoint.value = output.setpoint.value;
+    const signal = tank.alarms.has("Stale reading") ? "Stale signal" : tank.sensorHeld ? "Signal held" : "Signal live";
+    if (diagnosticsOutput.status.textContent !== signal) diagnosticsOutput.status.textContent = signal;
+    const holdText = tank.sensorHeld ? "Release signal" : "Hold signal";
+    if (diagnosticsOutput.hold.textContent !== holdText) diagnosticsOutput.hold.textContent = holdText;
     for (const button of buttons) {
       if (button.dataset.tankAction === "run") button.setAttribute("aria-pressed", String(tank.running));
       if (button.dataset.tankAction === "sensor") button.setAttribute("aria-pressed", String(tank.sensorHeld));
     }
-    drawTrend();
+    drawTrends();
     document.dispatchEvent(new CustomEvent("tank-state", {
-      detail: { running: tank.running, sensorHeld: tank.sensorHeld, alarm: monitor.dataset.alarm,
+      detail: { running: tank.running, sensorHeld: tank.sensorHeld, reportAge: tank.reportAge, alarm: monitor.dataset.alarm,
         label: alarmText, setpoint: tank.setpoint, level: tank.level, reported: tank.reported, history }
     }));
   }
@@ -105,7 +127,8 @@
     button.addEventListener("click", () => command(button.dataset.tankAction));
   }
   document.addEventListener("tank-command", (event) => command(event.detail));
-  new ResizeObserver(drawTrend).observe(canvas);
+  const observer = new ResizeObserver(drawTrends);
+  for (const plot of plots) observer.observe(plot);
   setInterval(() => {
     tank.step(samplePeriod);
     history.push({ setpoint: tank.setpoint, level: tank.level, reported: tank.reported });

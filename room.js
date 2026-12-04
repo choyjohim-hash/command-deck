@@ -52,8 +52,9 @@ function look(direction) {
 }
 
 function focusMonitor(link) {
-  if (link.dataset.monitorSection) {
-    link = monitorLinks.find((candidate) => candidate.hash === `#${link.dataset.monitorSection}`) || link;
+  const focusId = link.dataset.monitorAnchor || link.dataset.monitorSection;
+  if (focusId) {
+    link = monitorLinks.find((candidate) => candidate.hash === `#${focusId}`) || link;
   }
   const centreX = link.offsetLeft + link.offsetWidth / 2;
   const centreY = link.offsetTop + link.offsetHeight / 2;
@@ -217,7 +218,7 @@ if (typeof ResizeObserver === "function") {
       if (!awaitingTour) return;
       root.classList.add("tour-awaiting");
       loadTimer = setTimeout(finishTourLoad, 10000);
-      import("./room3d.js?v=lounge-side-diagnostics").then(({ startExperience }) => {
+      import("./room3d.js?v=interactive-ot-diagnostics").then(({ startExperience }) => {
         if (awaitingTour) startExperience();
       }).catch((error) => {
         console.info("The panoramic tour is available while 3D is unavailable.", error.message);

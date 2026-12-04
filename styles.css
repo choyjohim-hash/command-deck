@@ -260,17 +260,22 @@ h2 { font-size: clamp(2.65rem, 5.3vw, 4.65rem); margin: .48rem 0 1rem; line-heig
 #telemetry .trend { padding: .24rem .43rem; }
 #telemetry .trend canvas { height: clamp(3.75rem, 10cqw, 7rem); }
 #telemetry .trend-labels, #telemetry .trend figcaption { font-size: .65rem; gap: .2rem .55rem; }
-#telemetry .trend .legend-setpoint::before { border-top: 2px dashed #d1a4ff; }
-#telemetry .trend .legend-reference::before { border-top: 2px solid #9ae6ee; }
-#telemetry .trend .legend-reported::before { border-top: 2px dashed #e7faff; }
-#telemetry[data-state="stale"] .trend .legend-reported::before { border-color: var(--amber); }
+:is(#telemetry, #ot-diagnostics) .trend .legend-setpoint::before { border-top: 2px dashed #d1a4ff; }
+:is(#telemetry, #ot-diagnostics) .trend .legend-reference::before { border-top: 2px solid #9ae6ee; }
+:is(#telemetry, #ot-diagnostics) .trend .legend-reported::before { border-top: 2px dashed #e7faff; }
+:is(#telemetry, #ot-diagnostics)[data-state="stale"] .trend .legend-reported::before { border-color: var(--amber); }
+#ot-diagnostics .console-controls { margin: .42rem 0 .25rem; }
+#ot-diagnostics .diagnostics-instruction { margin: .25rem 0 .46rem; color: var(--muted); font-size: .76rem; }
+#ot-diagnostics .trend { padding: .24rem .43rem; }
+#ot-diagnostics .trend canvas { height: clamp(3.75rem, 9cqw, 6.5rem); }
+#ot-diagnostics .trend-labels, #ot-diagnostics .trend figcaption { font-size: .65rem; }
 .tank-controls { margin-top: .4rem; font-size: .81rem; color: var(--muted); }
 .tank-controls summary { color: var(--cyan); cursor: pointer; }
 .tank-controls .console-controls { margin: .3rem 0; }
-.screen-content > #telemetry { padding: .36rem clamp(.38rem, 1.1cqw, .8rem) .5rem; border-radius: 0; box-shadow: none; }
-.screen-content > #telemetry .console-header h2 { font-size: 1rem; }
-.screen-content > #telemetry .console-header .eyebrow { font-size: .65rem; }
-.screen-content > #telemetry .indicator { font-size: .68rem; }
+.screen-content > :is(#telemetry, #ot-diagnostics) { padding: .36rem clamp(.38rem, 1.1cqw, .8rem) .5rem; border-radius: 0; box-shadow: none; }
+.screen-content > :is(#telemetry, #ot-diagnostics) .console-header h2 { font-size: 1rem; }
+.screen-content > :is(#telemetry, #ot-diagnostics) .console-header .eyebrow { font-size: .65rem; }
+.screen-content > :is(#telemetry, #ot-diagnostics) .indicator { font-size: .68rem; }
 @container (min-width: 48rem) {
   [data-monitor-view="process-overview"]:not(.reading-surface) .screen-content > #telemetry {
     display: grid;
