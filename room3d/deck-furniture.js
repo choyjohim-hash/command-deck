@@ -5,9 +5,9 @@ import {
 import { installFurniture } from "./furniture-assets.js";
 import { buildDrawer } from "./drawers.js";
 
-export const chairFootprints = [0.12, -4.36].map((z) => ({ x: 4.13, z, width: 0.87, depth: 0.94 }));
+export const chairFootprints = [0.12, -3.65, -6.65].map((z) => ({ x: 4.13, z, width: 0.87, depth: 0.94 }));
 
-export function buildOperatorDesk({ scene, box, texture, desk, steel, rib, rubber, pbr, interactables, drawers, briefingSeats, redraw }) {
+export function buildOperatorDesk({ scene, box, texture, desk, steel, rib, rubber, pbr, interactables, drawers, shiftSeat, redraw }) {
   const console = new Group();
   console.position.set(desk.x, 0, desk.z);
   console.rotation.y = -Math.PI / 2;
@@ -80,7 +80,7 @@ export function buildOperatorDesk({ scene, box, texture, desk, steel, rib, rubbe
     scene, file: "operator-chair", redraw,
     placements: [
       ...chairFootprints.map(({ x, z }) => ({ x, z, yaw: Math.PI / 2 + 0.09 })),
-      ...briefingSeats.map((seat) => ({ ...seat, yaw: Math.PI / 2, height: .95 }))
+      { ...shiftSeat, yaw: Math.PI, height: .95 }
     ]
   });
   return topMesh;

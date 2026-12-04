@@ -13,7 +13,7 @@ import { buildListeningRoom, listeningRoom } from "./listening-room.js";
 import { buildSharedDoor } from "./shared-door.js";
 import { buildTrophyRoom, trophyRoom } from "./trophy-room.js";
 import { buildPoolTerrace, poolTerrace } from "./pool-terrace.js";
-import { briefingSeats, buildCommandDeck, deckFurniture } from "./command-deck.js";
+import { shiftSeat, buildCommandDeck, deckFurniture } from "./command-deck.js";
 import { buildOperatorDesk, buildPlantModel, chairFootprints } from "./deck-furniture.js";
 import { architecturalGlass, makeMaterialLibrary, monitorGlass } from "./architectural-materials.js";
 import { installAreaLight, installShadowLight } from "./architectural-lighting.js";
@@ -425,11 +425,11 @@ export function createRoom(onMaterialLoad) {
       box(3.81, 0.045, 0.052, side * 5.43, 4.744, z + 1.22, rib);
     }
   }
-  const { display: overview, updateOverview } = buildCommandDeck({ scene, box, texture, lamp, steel, black, pbr });
-  interactables.push(overview);
+  const { display: overview, alarmDisplay, updateOverview } = buildCommandDeck({ scene, box, texture, lamp, steel, black, pbr });
+  interactables.push(overview, alarmDisplay);
 
   interactables.push(buildOperatorDesk({ scene, box, texture, desk: workbench, steel, rib, rubber, pbr,
-    interactables, drawers, briefingSeats, redraw: onMaterialLoad }));
+    interactables, drawers, shiftSeat, redraw: onMaterialLoad }));
   interactables.push(buildPlantModel({ scene, box, location: modelStand, steel, rib, black }));
 
   for (const station of stations) {

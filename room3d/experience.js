@@ -97,6 +97,7 @@ export function startExperience() {
   let touchWalk = false;
   let lookGesture;
   let selected;
+  let clickedDisplay;
   let station;
   let originalPose;
   let flight;
@@ -281,7 +282,12 @@ export function startExperience() {
   function openScreen(object) {
     const station = object?.userData.station;
     if (!station) return;
-    document.querySelector(`.room-scene [href="#${station.id}"]`).click();
+    clickedDisplay = object;
+    try {
+      document.querySelector(`.room-scene [href="#${station.id}"]`).click();
+    } finally {
+      clickedDisplay = undefined;
+    }
   }
 
   function activate(object) {
@@ -490,7 +496,8 @@ export function startExperience() {
   });
   document.addEventListener("portfolio-monitor-open", (event) => {
     if (!root.classList.contains("room-3d")) return;
-    const display = interactables.find((mesh) => mesh.userData.station?.id === event.detail.id);
+    const display = clickedDisplay?.userData.station.id === event.detail.id
+      ? clickedDisplay : interactables.find((mesh) => mesh.userData.station?.id === event.detail.id);
     if (!display) return;
     if (holdingFlute) setHoldingFlute(false);
     event.preventDefault();

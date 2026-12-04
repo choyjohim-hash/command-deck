@@ -1,18 +1,18 @@
 import { CylinderGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry } from "three";
 import { poolTerrace } from "./pool-terrace.js";
 
-const briefing = { x: -0.54, z: -1.66, width: 1.42, depth: 3.58 };
-export const briefingSeats = [-2.92, -0.62].map((z) => ({ x: -1.89, z, width: 0.59, depth: 0.59 }));
+const shiftConsole = { x: -0.66, z: -1.72, width: 2.22, depth: 1.00 };
+export const shiftSeat = { x: -0.66, z: -0.64, width: .88, depth: .94 };
 const wallCabinet = { x: -0.60, z: -8.34, width: 4.22, depth: 0.76 };
 const equipmentRack = { x: 2.28, z: -8.32, width: 1.23, depth: 0.87 };
 const serviceBench = { x: -6.65, z: 2.6, width: 0.84, depth: 3.55 };
-export const deckFurniture = [briefing, ...briefingSeats, wallCabinet, equipmentRack, serviceBench];
+export const deckFurniture = [shiftConsole, shiftSeat, wallCabinet, equipmentRack, serviceBench];
 
 export function buildCommandDeck({ scene, box, texture, lamp, steel, black, pbr }) {
   const graphite = pbr("concrete", { color: 0x6a6860, roughness: 0.95, relief: 0.46, repeats: [0.65, 2.4] });
   const bronze = new MeshStandardMaterial({ color: 0x705437, metalness: 0.49, roughness: 0.59 });
   const timber = pbr("walnut", { color: 0x86725e, roughness: 0.76, relief: 0.40, repeats: [0.65, 2.4] });
-  const trim = new MeshBasicMaterial({ color: 0xf6c89e, toneMapped: false });
+  const trim = new MeshBasicMaterial({ color: 0xe4e0d2, toneMapped: false });
 
   for (let z = -8.54; z <= 8.6; z += 1.21) {
     if (Math.abs(z - poolTerrace.center) < 2.55 + 0.585) continue;
@@ -36,8 +36,9 @@ export function buildCommandDeck({ scene, box, texture, lamp, steel, black, pbr 
   }
   lamp(0xffc48b, 43, -6.81, 1.04, -6.9);
   lamp(0xffc48b, 40, -6.81, 1.08, 3.5);
-  lamp(0xffd3ab, 38, 5.13, 1.54, 2.12);
-  lamp(0xffd3ab, 30, 5.13, 1.54, -7.64);
+  lamp(0xf6e6d0, 34, 5.13, 1.54, 2.12);
+  lamp(0xf6e6d0, 30, 5.13, 1.54, -7.64);
+  lamp(0xdbe7f4, 27, -.65, 3.75, -1.4, 6);
 
   const title = texture(980, 170, (ctx, w, h) => {
     ctx.fillStyle = "#222320";
@@ -49,17 +50,17 @@ export function buildCommandDeck({ scene, box, texture, lamp, steel, black, pbr 
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.letterSpacing = "8px";
-    ctx.fillText("COMMAND DECK", w / 2, h / 2, w - 80);
+    ctx.fillText("PROCESS OPERATIONS", w / 2, h / 2, w - 80);
   });
   box(3.54, 0.58, 0.094, 0, 3.36, -8.91, steel, scene, 0.026);
   const fascia = new Mesh(new PlaneGeometry(3.44, 0.54), new MeshBasicMaterial({ map: title, toneMapped: false }));
   fascia.position.set(0, 3.36, -8.856);
   scene.add(fascia);
 
-  return furnishCommandDeck({ scene, box, texture, steel, black, timber, trim });
+  return furnishCommandDeck({ scene, box, texture, steel, black });
 }
 
-function furnishCommandDeck({ scene, box, texture, steel, black, timber, trim }) {
+function furnishCommandDeck({ scene, box, texture, steel, black }) {
   const powderCoat = new MeshStandardMaterial({ color: 0x43494a, roughness: 0.53, metalness: 0.46 });
   const rubber = new MeshStandardMaterial({ color: 0x1e221f, roughness: 0.92 });
   const status = new MeshBasicMaterial({ color: 0x82ad98 });
@@ -88,7 +89,7 @@ function furnishCommandDeck({ scene, box, texture, steel, black, timber, trim })
   display.userData.station = station;
   display.userData.frame = bezel;
   solid(wallWidth, 0.64, 0.71, wallX, 0.43, wallZ, black);
-  solid(wallWidth + 0.04, 0.075, 0.76, wallX, 0.78, wallZ, timber);
+  solid(wallWidth + 0.04, 0.075, 0.76, wallX, 0.78, wallZ, powderCoat);
   solid(wallWidth - 0.16, 0.099, 0.62, wallX, 0.061, wallZ, rubber);
   for (const offset of [-1.56, -0.52, 0.52, 1.56]) {
     box(1.006, 0.52, 0.039, wallX + offset, 0.43, wallZ + 0.37, powderCoat, scene, 0.012);
@@ -121,40 +122,35 @@ function furnishCommandDeck({ scene, box, texture, steel, black, timber, trim })
   graphic(0.95, 2.31, rackX, 1.41, rackZ + 0.454, rackFace);
   box(0.037, 0.31, 0.07, rackX + 0.545, 1.43, rackZ + 0.46, steel, scene, 0.012);
 
-  const { x, z, width, depth } = briefing;
-  solid(width, 0.079, depth, x, 0.92, z, timber, 0.035);
-  box(width - 0.13, 0.065, depth - 0.15, x, 0.851, z, powderCoat, scene, 0.011);
-  for (const offset of [-1.26, 1.26]) {
-    for (const side of [-1, 1]) {
-      const leg = solid(0.063, 0.78, 0.064, x + side * .52, .432, z + offset, powderCoat, .013);
-      leg.rotation.z = side * .13;
-      box(.091, .026, .092, x + side * .569, .022, z + offset, rubber, scene, .009);
-      box(.12, .021, .155, x + side * .47, .815, z + offset, steel, scene, .008);
-    }
-    box(1.01, .048, .055, x, .746, z + offset, powderCoat, scene, .009);
+  const { x, z, width, depth } = shiftConsole;
+  solid(width, .11, depth, x, 1.02, z, powderCoat, .025);
+  solid(width - .12, .75, .19, x, .61, z - .35, black);
+  for (const side of [-1, 1]) {
+    solid(.35, .83, .81, x + side * .89, .47, z - .04, powderCoat);
+    solid(.34, .088, .71, x + side * .89, .048, z - .04, rubber);
   }
-  const plan = texture(896, 590, (c, w, h) => {
-    c.fillStyle = "#b9c6c2";
-    c.fillRect(0, 0, w, h);
-    c.fillStyle = "#20383a";
-    c.font = "43px monospace";
-    c.fillText("SHIFT HANDOVER", 42, 82);
-    c.lineWidth = 3;
-    c.strokeStyle = "#627f7c";
-    for (let y = 124; y < 560; y += 62) {
-      c.beginPath(); c.moveTo(44, y); c.lineTo(w - 44, y); c.stroke();
+  solid(1.31, .12, .4, x + .18, 1.12, z - .19, black);
+  const alarmHousing = solid(1.36, .64, .15, x + .18, 1.43, z - .23, black, .024);
+  const alarmBezel = box(1.29, .57, .022, x + .18, 1.43, z - .149, bezel.clone(), scene, .01);
+  const initial = { level: 55, reported: 55, label: "No active alarms", alarm: "clear", running: true, setpoint: 55 };
+  const alarmMap = texture(820, 350, (c, w, h) => drawShiftStatus(c, w, h, initial));
+  const alarmDisplay = graphic(1.24, .53, x + .18, 1.43, z - .134, alarmMap);
+  for (const face of [alarmHousing, alarmBezel, alarmDisplay]) face.rotation.x = -.12;
+  alarmDisplay.userData.station = { id: "process-overview", title: "Shift alarm summary", w: 1.24, h: .53 };
+  alarmDisplay.userData.frame = alarmBezel.material;
+  const key = box(.46, .028, .22, x + .18, 1.088, z + .22, rubber, scene, .011);
+  for (let row = 0; row < 4; row++) {
+    for (let col = 0; col < 13; col++) {
+      box(.026, .011, .031, key.position.x + (col - 6) * .032, 1.106,
+        key.position.z + (row - 1.5) * .044, powderCoat, scene);
     }
-    c.fillRect(46, 162, 155, 8);
-    c.fillRect(46, 224, 234, 8);
-    c.fillRect(46, 286, 185, 8);
-  });
-  const sheet = graphic(0.73, 0.48, x + 0.10, 0.962, z + 0.48, plan);
-  sheet.rotation.set(-Math.PI / 2, 0, 0.12);
-  box(0.44, 0.033, 0.29, x - 0.24, 0.978, z - 0.42, powderCoat, scene, 0.018);
-  box(0.30, 0.008, 0.013, x - 0.24, 0.998, z - 0.37, trim, scene, 0.003);
+  }
+  box(.20, .24, .125, x - .72, 1.189, z - .02, black, scene, .013);
+  box(.11, .037, .019, x - .72, 1.25, z + .05, status, scene, .005);
+  box(.034, .31, .034, x - .76, 1.34, z - .05, rubber, scene, .006);
 
   const { x: benchX, z: benchZ, depth: benchDepth } = serviceBench;
-  solid(0.82, 0.064, benchDepth, benchX, 0.97, benchZ, timber);
+  solid(0.82, 0.064, benchDepth, benchX, 0.97, benchZ, powderCoat);
   solid(0.72, 0.70, benchDepth - 0.12, benchX, 0.47, benchZ, powderCoat);
   solid(0.53, 0.096, benchDepth - 0.24, benchX, 0.06, benchZ, rubber);
   for (const offset of [-1.14, 0, 1.14]) {
@@ -168,13 +164,39 @@ function furnishCommandDeck({ scene, box, texture, steel, black, timber, trim })
   }
 
   return {
-    display,
+    display, alarmDisplay,
     updateOverview(state) {
       const { width, height } = overview.image;
       drawOverview(overview.image.getContext("2d"), width, height, state);
       overview.needsUpdate = true;
+      const alarm = alarmMap.image;
+      drawShiftStatus(alarm.getContext("2d"), alarm.width, alarm.height, state);
+      alarmMap.needsUpdate = true;
     }
   };
+}
+
+function drawShiftStatus(c, w, h, state) {
+  c.fillStyle = "#131e24";
+  c.fillRect(0, 0, w, h);
+  c.fillStyle = "#a8bbc3";
+  c.font = "25px monospace";
+  c.fillText("SHIFT CONSOLE  /  T-101", 29, 45);
+  c.font = "20px monospace";
+  c.fillText("LEVEL", 30, 234);
+  c.fillText("SETPOINT", 276, 234);
+  c.fillText("CONTROLLER", 526, 234);
+  const active = state.alarm === "active";
+  c.fillStyle = active ? "#612d25" : "#223037";
+  c.fillRect(27, 74, w - 54, 102);
+  c.fillStyle = active ? "#ffb8a3" : state.alarm === "acknowledged" ? "#efcb93" : "#d1e0df";
+  c.font = "bold 33px monospace";
+  c.fillText(state.label, 48, 135, w - 96);
+  c.font = "35px monospace";
+  c.fillStyle = "#d7e5e9";
+  c.fillText(`${state.level.toFixed(1)}%`, 30, 293);
+  c.fillText(`${state.setpoint}%`, 276, 293);
+  c.fillText(state.running ? "RUNNING" : "HELD", 526, 293);
 }
 
 function drawOverview(c, w, h, state) {
