@@ -2,6 +2,7 @@ import { Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry } f
 import { installAreaLight, installShadowLight } from "./architectural-lighting.js";
 import { buildExhibitCase } from "./museum-furniture.js";
 import { addExhibitObject } from "./exhibit-objects.js";
+import { plantWalk } from "./plant-walk.js";
 
 export const trophyRoom = {
   threshold: 7.75, center: 5.7, end: 16.65, halfWidth: 4.65, doorHalfWidth: 2.25,
@@ -49,16 +50,33 @@ export function buildTrophyRoom({ scene, box, lamp, texture, pbr, interactables 
   box(5, 0.028, 6.8, 0, 0.018, 3.89, fabric, room, 0.012).receiveShadow = true;
   box(9.5, 0.16, 8.99, 0, 4.28, 4.48, shell, room);
   box(9.52, 4.42, 0.24, 0, 2.17, 9, shell, room);
+  const plantDoorZ = plantWalk.center - trophyRoom.threshold;
+  const opening = [plantDoorZ - 1.14, plantDoorZ + 1.14];
   for (const sign of [-1, 1]) {
-    box(0.22, 4.3, 9.1, sign * 4.7, 2.15, 4.48, shell, room);
+    const spans = sign > 0 ? [[-.07, opening[0]], [opening[1], 9.03]] : [[-.07, 9.03]];
+    for (const [start, end] of spans) {
+      box(.22, 4.3, end - start, sign * 4.7, 2.15, (start + end) / 2, shell, room);
+      box(.068, .164, end - start, sign * 4.555, .088, (start + end) / 2, veneer, room, .008);
+    }
     box(2.22, 4.3, 0.18, sign * 3.71, 2.15, 0.11, shell, room);
     box(0.055, 0.018, 8.19, sign * 2.76, 0.025, 4.08, glow, room);
     box(0.048, 0.037, 8.83, sign * 4.55, 3.86, 4.5, cyan, room);
-    box(0.068, 0.164, 8.75, sign * 4.555, 0.088, 4.52, veneer, room, 0.008);
     for (let z = 0.45; z < 8.9; z += 0.22) {
+      if (sign > 0 && z > opening[0] - .08 && z < opening[1] + .08) continue;
       box(0.072, 3.36, 0.051, sign * 4.54, 1.99, z, z % 0.66 < 0.3 ? slate : fabric, room);
     }
   }
+  box(.25, .83, opening[1] - opening[0], 4.7, 3.885, plantDoorZ, shell, room);
+  box(.33, .13, 2.38, 4.65, 3.47, plantDoorZ, frame, room, .012);
+  for (const z of opening) box(.34, 3.49, .10, 4.65, 1.745, z, frame, room, .011);
+  const plantSign = plaque(texture, "PLANT WALK", "INSPECTION ACCESS", 2.04, .41);
+  plantSign.position.set(4.56, 3.75, plantDoorZ);
+  plantSign.rotation.y = -Math.PI / 2;
+  room.add(plantSign);
+  const returnSign = plaque(texture, "TROPHY ROOM", "RETURN TO COMMAND DECK", 2.04, .41);
+  returnSign.position.set(4.84, 3.75, plantDoorZ);
+  returnSign.rotation.y = Math.PI / 2;
+  room.add(returnSign);
   for (const z of [1.52, 4.05, 6.52]) {
     box(8.8, 0.20, 0.34, 0, 4.05, z, slate, room, 0.035);
     box(5.85, 0.032, 0.048, 0, 3.94, z, glow, room);

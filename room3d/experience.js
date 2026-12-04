@@ -12,6 +12,7 @@ import { makeArchitecturalRenderer } from "./render-quality.js";
 import { reception, receptionFurniture } from "./reception.js";
 import { installReceptionist } from "./receptionist.js";
 import { forecourtFurniture, workshopEntrance } from "./workshop-entrance.js";
+import { isPlantWalkable, plantWalk } from "./plant-walk.js";
 
 export function startExperience() {
   const canvas = document.querySelector(".room-canvas");
@@ -42,13 +43,19 @@ export function startExperience() {
   const { scene, receptionScene, entranceScene, deckScene, plantScene, annexes, workshopSky, interactables, drawers, updateTank, updatePool, doors, flute, lid } = createRoom(() => { dirty = true; });
   const doorsByLocation = [
     { id: "reception", geometry: doors.reception, threshold: reception.threshold, axis: "z", across: "x", center: reception.center, room: reception },
-    { id: "outside", geometry: doors.outside, threshold: workshopEntrance.threshold, axis: "z", across: "x", center: workshopEntrance.center, room: workshopEntrance },
+    { id: "outside", from: "reception", geometry: doors.outside, threshold: workshopEntrance.threshold, axis: "z", across: "x", center: workshopEntrance.center, room: workshopEntrance },
     { id: "lounge", geometry: doors.lounge, threshold: listeningRoom.threshold, axis: "z", across: "x", center: 0, room: listeningRoom },
     { id: "trophy", geometry: doors.trophy, threshold: trophyRoom.threshold, axis: "x", across: "z", center: trophyRoom.center, room: trophyRoom },
+    { id: "plant", from: "trophy", geometry: doors.plant, threshold: plantWalk.threshold, axis: "z", across: "x", center: plantWalk.center, room: plantWalk },
     { id: "pool", geometry: doors.pool, threshold: poolTerrace.threshold, axis: "x", across: "z", center: poolTerrace.center, room: poolTerrace }
   ];
   for (const door of doorsByLocation) Object.assign(door, { open: false, progress: 0 });
   const doorFor = (id) => doorsByLocation.find((door) => door.id === id);
+  function doorsToDeck(room) {
+    const links = [];
+    for (let door = doorFor(room); door; door = doorFor(door.from)) links.push(door);
+    return links;
+  }
   const camera = new PerspectiveCamera(56, 1, 0.055, 96);
   const tourEntry = reception.entry;
   camera.position.set(tourEntry.x, tourEntry.y, tourEntry.z);
@@ -85,8 +92,7 @@ export function startExperience() {
   scene.traverse((object) => {
     if (!object.isLight || object.isHemisphereLight || object.parent === camera) return;
     const { x, z } = object.getWorldPosition(new Vector3());
-    const room = x >= trophyRoom.threshold && z < 0.9 ? "deck" : roomAt(x, z);
-    localLights.push({ object, room });
+    localLights.push({ object, room: roomAt(x, z) });
   });
 
   let yaw = tourEntry.yaw;
@@ -664,6 +670,7 @@ export function startExperience() {
   }
 
   function roomAt(x, z) {
+    if (x > trophyRoom.threshold && z < plantWalk.threshold) return "plant";
     if (z < workshopEntrance.threshold) return "outside";
     if (z < reception.threshold) return "reception";
     if (x < poolTerrace.threshold) return "pool";
@@ -677,18 +684,19 @@ export function startExperience() {
     const furniture = {
       outside: forecourtFurniture, reception: receptionFurniture, trophy: trophyFurniture,
       lounge: loungeFurniture, pool: terraceObstacles, deck: obstacles,
-    }[roomId];
+    }[roomId] ?? [];
     const occupied = furniture.some((item) => Math.abs(x - item.x) < item.width / 2 + 0.32
       && Math.abs(z - item.z) < item.depth / 2 + 0.32);
     if (occupied) return false;
     for (const door of doorsByLocation) {
-      const { threshold, axis, across, center, geometry, room } = door;
-      const connectingRoom = door.id === "outside" ? "reception" : "deck";
-      if (roomId !== connectingRoom && roomId !== door.id) continue;
+      const { id, from = "deck", threshold, axis, across, center, geometry, room } = door;
+      if (roomId !== from && roomId !== id) continue;
       if (Math.abs(position[axis] - threshold) >= 0.43) continue;
       const offset = position[across] - center;
       if (Math.abs(offset) >= room.doorHalfWidth - 0.12 || (!routeDoors.includes(door) && !geometry.allowsPassage(offset))) return false;
     }
+    if (roomId === "plant") return isPlantWalkable(x, z);
+    if (roomId === "trophy" && z <= plantWalk.threshold + .36) return isPlantWalkable(x, z);
     if (roomId === "trophy") return x < trophyRoom.end - 0.4 && Math.abs(z - trophyRoom.center) < trophyRoom.halfWidth - 0.36;
     if (roomId === "lounge") return z < listeningRoom.end - 0.4 && Math.abs(x) < listeningRoom.halfWidth - 0.36;
     if (roomId === "pool") return x > poolTerrace.end + 0.37 && z > poolTerrace.minZ + 0.36 && z < poolTerrace.maxZ - 0.36;
@@ -707,7 +715,8 @@ export function startExperience() {
         outside: "Walk through the glass doors to reception.",
         deck: "Click a screen or try the tank rig beside the instrument bench.",
         lounge: "Pick up the flute or use the soundtrack panel.",
-        trophy: "Click a display case to open its exhibit.",
+        trophy: "Explore the exhibits or take the plant door out to the inspection walk.",
+        plant: "Follow the marked walkway past the vessel, pipe rack and column bay.",
         pool: "Walk around the pool or head back through the terrace door."
       };
       for (const button of shortcuts) {
@@ -721,8 +730,9 @@ export function startExperience() {
       prepareFullLighting();
     }
     for (const button of doorButtons) {
-      const { axis, across, threshold, center } = doorFor(button.dataset.doorToggle);
-      button.hidden = Math.abs(camera.position[axis] - threshold) > 3.45 || Math.abs(camera.position[across] - center) > 3.5;
+      const { id, from = "deck", axis, across, threshold, center } = doorFor(button.dataset.doorToggle);
+      button.hidden = (room !== id && room !== from)
+        || Math.abs(camera.position[axis] - threshold) > 3.45 || Math.abs(camera.position[across] - center) > 3.5;
     }
   }
 
@@ -762,17 +772,15 @@ export function startExperience() {
       const door = doorFor(room);
       const entry = door ? door.room.entry : spawn;
       const destination = new Vector3(entry.x, entry.y, entry.z);
-      const routeDoors = [doorFor(currentRoom), door].filter(Boolean);
-      if (currentRoom === "outside" || room === "outside") {
-        const otherRoom = currentRoom === "outside" ? room : currentRoom;
-        if (otherRoom === "reception") routeDoors.splice(routeDoors.indexOf(doorFor("reception")), 1);
-        else routeDoors.push(doorFor("reception"));
-      }
+      const from = doorsToDeck(currentRoom);
+      const to = doorsToDeck(room);
+      const routeDoors = [...from.filter(link => !to.includes(link)), ...to.filter(link => !from.includes(link))];
       const path = findWalkPath(camera.position.clone(), destination, (x, z) => isWalkable(x, z, routeDoors));
       if (!path) return;
       for (const menu of roomMenus) menu.open = false;
       for (const routeDoor of routeDoors) setDoorOpen(routeDoor, true);
-      const viewYaw = { reception: tourEntry.yaw, outside: workshopEntrance.entry.yaw, trophy: -Math.PI / 2, lounge: Math.PI, pool: Math.PI / 2, deck: spawn.yaw }[room];
+      const viewYaw = { reception: tourEntry.yaw, outside: workshopEntrance.entry.yaw, trophy: -Math.PI / 2,
+        lounge: Math.PI, pool: Math.PI / 2, plant: plantWalk.entry.yaw, deck: spawn.yaw }[room];
       const rotation = new Quaternion().setFromEuler(heading.set(0.03, viewYaw, 0));
       const length = path.getLength();
       flyTo({ position: destination, rotation }, Math.max(1150, length * 220), () => {
@@ -862,6 +870,7 @@ export function startExperience() {
     if (warmupTimer !== undefined || warmupIdle !== undefined) return;
     const room = currentRoom;
     let group = room === "reception" ? deckScene : undefined;
+    if (room === "trophy" && !doorFor("plant").open) group = plantScene;
     if (room === "deck") {
       let nearest = 6;
       for (const door of doorsByLocation) {
@@ -1023,18 +1032,24 @@ export function startExperience() {
     updateCamera();
     const receptionDoor = doorFor("reception");
     deckScene.visible = !atEntrance || !!station || receptionDoor.progress > 0;
-    plantScene.visible = deckScene.visible && (currentRoom === "deck" || !!station);
+    const plantDoorOpen = doorFor("plant").progress > 0;
+    const onPlantWalk = currentRoom === "plant" || (currentRoom === "trophy" && plantDoorOpen);
+    plantScene.visible = deckScene.visible && (currentRoom === "deck" || onPlantWalk || !!station);
     entranceScene.visible = atEntrance || (currentRoom === "deck" && receptionDoor.progress > 0
       && Math.abs(camera.position.z - receptionDoor.threshold) < 4.5);
     doors.outside.frame.visible = entranceScene.visible;
     for (const [room, group] of Object.entries(annexes)) {
-      group.visible = currentRoom === room || (currentRoom === "deck" && doorFor(room).progress > 0);
+      group.visible = currentRoom === room || (currentRoom === "deck" && doorFor(room).progress > 0)
+        || (room === "trophy" && currentRoom === "plant");
     }
+    doors.plant.frame.visible = annexes.trophy.visible;
     workshopSky.visible = entranceScene.visible || annexes.pool.visible;
     const litRoom = station ? "deck" : currentRoom;
     for (const { object, room } of localLights) {
-      object.visible = object.userData.plantLight ? plantScene.visible
-        : room === litRoom || (atEntrance && (room === "reception" || room === "outside"));
+      if (object.userData.plantWalkLight) object.visible = onPlantWalk;
+      else if (object.userData.plantLight) object.visible = plantScene.visible;
+      else object.visible = room === litRoom || (currentRoom === "plant" && room === "trophy")
+        || (atEntrance && (room === "reception" || room === "outside"));
     }
     renderer.shadowMap.enabled = inReception ? receptionist.ready : !!architecturalRenderer;
     dirty = false;

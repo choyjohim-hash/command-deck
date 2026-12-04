@@ -218,7 +218,7 @@ if (typeof ResizeObserver === "function") {
       if (!awaitingTour) return;
       root.classList.add("tour-awaiting");
       loadTimer = setTimeout(finishTourLoad, 10000);
-      import("./room3d.js?v=interactive-ot-diagnostics").then(({ startExperience }) => {
+      import("./room3d.js?v=plant-inspection-walk").then(({ startExperience }) => {
         if (awaitingTour) startExperience();
       }).catch((error) => {
         console.info("The panoramic tour is available while 3D is unavailable.", error.message);

@@ -18,6 +18,7 @@ import { buildOperatorDesk, buildPlantModel, chairFootprints } from "./deck-furn
 import { architecturalGlass, makeMaterialLibrary, monitorGlass } from "./architectural-materials.js";
 import { installAreaLight, installShadowLight } from "./architectural-lighting.js";
 import { buildPlantExterior } from "./plant-exterior.js";
+import { buildPlantWalk, plantWalk } from "./plant-walk.js";
 import { buildReception, reception } from "./reception.js";
 import { buildWorkshopEntrance, workshopEntrance } from "./workshop-entrance.js";
 import { buildWorkshopCampus } from "./workshop-campus.js";
@@ -347,6 +348,7 @@ export function createRoom(onMaterialLoad) {
   }
   const { y: windowY, z: windowZ } = plantWindow;
   const { plant: plantScene, updatePlant } = buildPlantExterior({ scene, box, steel, pbr, texture });
+  buildPlantWalk({ plant: plantScene, box, steel, texture });
   for (const height of [1.01, 4.27]) box(0.24, 0.16, 11.56, 7.17, height, windowZ, black);
   for (const z of [-8.79, -6.51, -4.25, -1.97, 0.31, 2.58]) box(0.18, 3.33, 0.095, 7.2, windowY, z, black);
   box(0.44, 0.085, 11.54, 7.13, 0.943, windowZ, steel);
@@ -406,6 +408,7 @@ export function createRoom(onMaterialLoad) {
     outside: buildSharedDoor({ ...doorSpecs, id: "outside", x: workshopEntrance.center, z: workshopEntrance.threshold, glass: entranceGlass }),
     lounge: buildSharedDoor({ ...doorSpecs, id: "lounge", z: listeningRoom.threshold }),
     trophy: buildSharedDoor({ ...doorSpecs, id: "trophy", x: trophyRoom.threshold, z: trophyRoom.center, angle: Math.PI / 2 }),
+    plant: buildSharedDoor({ ...doorSpecs, id: "plant", x: plantWalk.center, z: plantWalk.threshold, widthScale: .44 }),
     pool: buildSharedDoor({ ...doorSpecs, id: "pool", x: poolTerrace.threshold, z: poolTerrace.center, angle: Math.PI / 2 })
   };
 

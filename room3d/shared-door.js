@@ -1,9 +1,10 @@
 import { Group, MeshBasicMaterial } from "three";
 
-export function buildSharedDoor({ scene, box, interactables, id, x = 0, z, angle = 0, panels, steel, rib, glass }) {
+export function buildSharedDoor({ scene, box, interactables, id, x = 0, z, angle = 0, widthScale = 1, panels, steel, rib, glass }) {
   const frame = new Group();
   frame.position.set(x, 0, z);
   frame.rotation.y = angle;
+  frame.scale.x = widthScale;
   scene.add(frame);
   const glow = new MeshBasicMaterial({ color: 0x8dd5c5 });
   box(5.08, 0.008, 0.26, 0, 0.008, 0, steel, frame, 0.003);
@@ -50,7 +51,7 @@ export function buildSharedDoor({ scene, box, interactables, id, x = 0, z, angle
       for (const { side, leaf } of leaves) leaf.position.x = side * (1.265 + 2.49 * progress);
     },
     allowsPassage(x) {
-      return Math.abs(x) + 0.36 <= 0.005 + 2.49 * progress;
+      return Math.abs(x) + 0.36 <= (0.005 + 2.49 * progress) * widthScale;
     }
   };
 }

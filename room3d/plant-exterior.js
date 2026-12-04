@@ -153,7 +153,7 @@ export function buildPlantExterior({ scene, box, steel, pbr, texture }) {
   uprightVessel(19.6, -10.4, 2.15, 4.92, .85);
   uprightVessel(23.6, 2.75, 1.47, 7.3, 1.20);
   uprightVessel(25.1, -5.6, 2.04, 6.34, 1.25);
-  gallery(10.33, 2.12, -10.15, -.62, 1.52);
+  gallery(10.33, 2.12, -10.15, -2.65, 1.52);
   gallery(16.03, 3.2, -11.15, 3.9, 1.94);
   gallery(22.0, 1.71, -12.45, 6.8, 2.33);
 
