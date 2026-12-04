@@ -72,9 +72,10 @@ function focusMonitor(link) {
   };
 }
 
-function paintScreen({ id, left, top, width, height }) {
+function paintScreen({ id, left, top, width, height, hologram }) {
   if (activeLink?.hash !== `#${id}`) return;
   surface.dataset.monitorView = id;
+  surface.classList.toggle("hologram-surface", hologram === true);
   Object.assign(surface.style, {
     left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px`
   });
@@ -216,7 +217,7 @@ if (typeof ResizeObserver === "function") {
       if (!awaitingTour) return;
       root.classList.add("tour-awaiting");
       loadTimer = setTimeout(finishTourLoad, 10000);
-      import("./room3d.js?v=process-operations-deck").then(({ startExperience }) => {
+      import("./room3d.js?v=curved-control-workshop").then(({ startExperience }) => {
         if (awaitingTour) startExperience();
       }).catch((error) => {
         console.info("The panoramic tour is available while 3D is unavailable.", error.message);
