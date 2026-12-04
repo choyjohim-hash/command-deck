@@ -433,7 +433,7 @@ export function createRoom(onMaterialLoad) {
       box(3.81, 0.045, 0.052, side * 5.43, 4.744, z + 1.22, rib);
     }
   }
-  const { display: overview, alarmDisplay, updateOverview } = buildCommandDeck({ scene, box, texture, lamp, steel, black, pbr });
+  const { display: overview, alarmDisplay, updateOverview } = buildCommandDeck({ scene, box, texture, lamp, steel, black, pbr, interactables });
   const updateRig = buildPilotRig({ scene, box, texture, steel, black, interactables });
   interactables.push(overview, alarmDisplay);
 

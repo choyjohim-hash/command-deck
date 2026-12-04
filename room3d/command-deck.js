@@ -11,7 +11,7 @@ const calibrationBench = { x: -3.38, z: -3.76, width: 2.12, depth: .88 };
 const diagnosticsIsland = { x: .12, z: 2.77, width: 2.66, depth: 1.28 };
 export const deckFurniture = [shiftConsole, shiftSeat, wallCabinet, equipmentRack, serviceBench, calibrationBench, diagnosticsIsland];
 
-export function buildCommandDeck({ scene, box, texture, lamp, steel, black, pbr }) {
+export function buildCommandDeck({ scene, box, texture, lamp, steel, black, pbr, interactables }) {
   const graphite = pbr("concrete", { color: 0x6a6860, roughness: 0.95, relief: 0.46, repeats: [0.65, 2.4] });
   const bronze = new MeshStandardMaterial({ color: 0x705437, metalness: 0.49, roughness: 0.59 });
   const timber = pbr("walnut", { color: 0x86725e, roughness: 0.76, relief: 0.40, repeats: [0.65, 2.4] });
@@ -61,10 +61,10 @@ export function buildCommandDeck({ scene, box, texture, lamp, steel, black, pbr 
   fascia.position.set(0, 3.36, -8.856);
   scene.add(fascia);
 
-  return furnishCommandDeck({ scene, box, texture, steel, black });
+  return furnishCommandDeck({ scene, box, texture, steel, black, interactables });
 }
 
-function furnishCommandDeck({ scene, box, texture, steel, black }) {
+function furnishCommandDeck({ scene, box, texture, steel, black, interactables }) {
   const powderCoat = new MeshStandardMaterial({ color: 0x43494a, roughness: 0.53, metalness: 0.46 });
   const rubber = new MeshStandardMaterial({ color: 0x1e221f, roughness: 0.92 });
   const status = new MeshBasicMaterial({ color: 0x82ad98 });
@@ -138,38 +138,46 @@ function furnishCommandDeck({ scene, box, texture, steel, black }) {
   solid(.98, .67, .43, instrumentX, 1.367, diagZ - .245, black, .023);
   solid(.89, .59, .044, instrumentX, 1.373, diagZ - .010, powderCoat);
   const trace = texture(512, 238, (c, w, h) => {
-    c.fillStyle = "#101e23";
-    c.fillRect(0, 0, w, h);
-    c.strokeStyle = "#24454c";
-    c.lineWidth = 1;
-    c.beginPath();
-    for (let x = 18; x < w; x += 37) { c.moveTo(x, 55); c.lineTo(x, h - 17); }
-    for (let y = 55; y < h; y += 35) { c.moveTo(18, y); c.lineTo(w - 17, y); }
-    c.stroke();
-    c.fillStyle = "#c1dcdc";
-    c.font = "20px monospace";
-    c.fillText("REFERENCE WAVEFORM", 18, 34);
-    c.strokeStyle = "#8cdbc9";
-    c.lineWidth = 3;
-    c.beginPath();
-    for (let x = 18; x < w - 17; x++) c.lineTo(x, 140 - 43 * Math.sin((x - 18) / 33));
-    c.stroke();
+    drawDiagnostics(c, w, h, { level: 55, reported: 55, reportAge: 0, history: [] });
   });
-  graphic(.72, .335, instrumentX, 1.442, diagZ + .014, trace);
-  for (let index = 0; index < 5; index++) {
-    const jack = new Mesh(new CylinderGeometry(.026, .026, .039, 16), index % 2 ? steel : rubber);
-    jack.rotation.x = Math.PI / 2;
-    jack.position.set(instrumentX + (index - 2) * .128, 1.171, diagZ + .024);
-    scene.add(jack);
+  const diagnosticsFrame = new MeshBasicMaterial({ color: 0x29423f });
+  solid(.755, .369, .010, instrumentX, 1.446, diagZ + .015, diagnosticsFrame, .007);
+  const traceDisplay = graphic(.72, .335, instrumentX, 1.446, diagZ + .022, trace);
+  traceDisplay.userData.station = { id: "ot-diagnostics", title: "OT diagnostics", w: .72, h: .335 };
+  traceDisplay.userData.frame = diagnosticsFrame;
+  interactables.push(traceDisplay);
+  const diagnosticsButtons = [
+    ["lower", "−5%", "Lower setpoint", 0x4f7483],
+    ["raise", "+5%", "Raise setpoint", 0x4f7483],
+    ["sensor", "HOLD", "Hold or release transmitted level", 0xb4894b],
+  ];
+  for (const [index, [action, label, title, restColor]] of diagnosticsButtons.entries()) {
+    const x = instrumentX + (index - 1) * .238;
+    const mount = new MeshStandardMaterial({ color: restColor, roughness: .49 });
+    const pressDepth = diagZ + .041;
+    const actuator = solid(.176, .057, .046, x, 1.180, pressDepth, mount, .012);
+    const tag = texture(220, 70, (c, w, h) => {
+      c.fillStyle = "#f1eee6";
+      c.font = "bold 44px monospace";
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillText(label, w / 2, h / 2);
+    });
+    const cap = new Mesh(new PlaneGeometry(.115, .036), new MeshBasicMaterial({ map: tag, transparent: true, toneMapped: false }));
+    cap.position.z = .024;
+    actuator.add(cap);
+    actuator.userData.control = { action, title, actuator, mount, restColor, pressDepth, keepView: true };
+    interactables.push(actuator);
   }
 
   const ioX = diagX + .53;
+  const reportLamp = new MeshBasicMaterial({ color: 0x82ad98 });
   solid(1.09, .128, .45, ioX, 1.094, diagZ - .132, black, .020);
   solid(1.04, .087, .025, ioX, 1.094, diagZ + .101, powderCoat, .004);
   for (let index = 0; index < 8; index++) {
     const portX = ioX - .37 + index * .092;
     solid(.056, .036, .015, portX, 1.081, diagZ + .118, rubber, .002);
-    solid(.015, .008, .006, portX, 1.116, diagZ + .117, index < 4 ? status : rubber, 0);
+    solid(.015, .008, .006, portX, 1.116, diagZ + .117, index < 4 ? reportLamp : rubber, 0);
   }
   const patchLead = new MeshStandardMaterial({ color: 0x526e88, roughness: .64 });
   for (const offset of [-.21, -.08, .05]) {
@@ -284,8 +292,54 @@ function furnishCommandDeck({ scene, box, texture, steel, black }) {
       drawShiftStatus(alarm.getContext("2d"), alarm.width, alarm.height, state);
       alarmMap.needsUpdate = true;
       updateInstruments(state);
+      const screen = trace.image;
+      drawDiagnostics(screen.getContext("2d"), screen.width, screen.height, state);
+      trace.needsUpdate = true;
+      reportLamp.color.setHex(state.sensorHeld ? 0xffbc68 : 0x82ad98);
     }
   };
+}
+
+function drawDiagnostics(c, w, h, state) {
+  c.fillStyle = "#101e23";
+  c.fillRect(0, 0, w, h);
+  c.font = "21px monospace";
+  c.fillStyle = "#c1dcdc";
+  c.fillText(`TANK ${state.level.toFixed(1)}%`, 19, 31);
+  c.fillStyle = state.sensorHeld ? "#ffcb79" : "#e5eff1";
+  c.fillText(`REPORT ${state.reported.toFixed(1)}%`, w * .51, 31);
+  c.font = "16px monospace";
+  c.fillText(state.sensorHeld ? `HELD  •  ${state.reportAge.toFixed(1)} s old` : "LIVE  /  LAST 30 s", 19, 58);
+  const plot = { left: 22, right: w - 20, top: 78, bottom: h - 17 };
+  c.strokeStyle = "#24454c";
+  c.lineWidth = 1;
+  c.beginPath();
+  for (let x = plot.left; x <= plot.right; x += 36) {
+    c.moveTo(x, plot.top);
+    c.lineTo(x, plot.bottom);
+  }
+  for (let y = plot.top; y <= plot.bottom; y += 35) {
+    c.moveTo(plot.left, y);
+    c.lineTo(plot.right, y);
+  }
+  c.stroke();
+  const samples = state.history.length > 1 ? state.history : [state, state];
+  for (const [key, color, dash] of [
+    ["level", "#94e6df", []], ["reported", state.sensorHeld ? "#ffcb79" : "#e5eff1", [8, 6]],
+  ]) {
+    c.strokeStyle = color;
+    c.lineWidth = 3;
+    c.setLineDash(dash);
+    c.beginPath();
+    for (const [index, sample] of samples.entries()) {
+      const x = plot.left + (plot.right - plot.left) * index / (samples.length - 1);
+      const y = plot.bottom - (plot.bottom - plot.top) * sample[key] / 100;
+      if (index === 0) c.moveTo(x, y);
+      else c.lineTo(x, y);
+    }
+    c.stroke();
+  }
+  c.setLineDash([]);
 }
 
 function drawShiftStatus(c, w, h, state) {

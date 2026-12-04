@@ -14,12 +14,12 @@
   <meta property="og:image:alt" content="An industrial command deck overlooking a process plant at night.">
   <meta name="theme-color" content="#0d1622">
   <title>Joel Choy | Command Deck</title>
-  <link rel="stylesheet" href="styles.css?v=curved-control-workshop">
+  <link rel="stylesheet" href="styles.css?v=interactive-ot-diagnostics">
   <script src="tank-model.js" defer></script>
-  <script src="telemetry.js" defer></script>
+  <script src="telemetry.js?v=interactive-ot-diagnostics" defer></script>
   <script src="sections.js" defer></script>
   <script src="soundtrack.js?v=listening-room" defer></script>
-  <script src="room.js?v=lounge-side-diagnostics" defer></script>
+  <script src="room.js?v=interactive-ot-diagnostics" defer></script>
   <script src="achievements.js" defer></script>
   <script src="intro.js" defer></script>
 </head>
@@ -126,6 +126,7 @@
               <a href="#about" data-monitor-link>About</a>
               <a href="#telemetry" data-monitor-link>Process monitor</a>
               <a href="#process-overview" data-monitor-link>Wall process overview</a>
+              <a href="#ot-diagnostics" data-monitor-link>OT diagnostics</a>
             </nav>
           </details>
         </div>
@@ -179,6 +180,7 @@
             <a class="screen screen-about" href="#about" data-screen><span>About</span></a>
             <a class="screen screen-telemetry" href="#telemetry" data-screen><span>Process monitor</span></a>
             <a href="#process-overview" data-screen data-monitor-section="telemetry" hidden>Wall process overview</a>
+            <a href="#ot-diagnostics" data-screen data-monitor-anchor="telemetry" hidden>OT diagnostics</a>
           </nav>
         </div>
         <section class="monitor-surface" hidden>
@@ -223,6 +225,28 @@
           </div>
           <p>High alarm at 75%. Low alarm at 30%. Holding the sensor freezes its last report while the tank can still move.</p>
         </details>
+      </section>
+      <section id="ot-diagnostics" class="console" aria-labelledby="diagnostics-title" data-state="normal">
+        <div class="console-header">
+          <div><p class="eyebrow">Tank simulator</p><h2 id="diagnostics-title">OT diagnostics</h2></div>
+          <span class="indicator" data-diagnostics-status role="status">Signal live</span>
+        </div>
+        <dl class="tank-readouts">
+          <div><dt>Tank level</dt><dd><output data-diagnostics-level aria-live="off">55.0%</output></dd></div>
+          <div><dt>Reported</dt><dd><output data-diagnostics-reported aria-live="off">55.0%</output></dd></div>
+          <div><dt>Report age</dt><dd><output data-diagnostics-age aria-live="off">0.0 s</output></dd></div>
+        </dl>
+        <div class="console-controls" role="group" aria-label="Diagnostics controls">
+          <button type="button" data-tank-action="lower" aria-label="Decrease setpoint">−5%</button>
+          <button type="button" data-tank-action="raise" aria-label="Increase setpoint">+5%</button>
+          <button type="button" data-tank-action="sensor" aria-pressed="false" data-diagnostics-hold>Hold signal</button>
+        </div>
+        <p class="diagnostics-instruction">Hold the signal, then change the setpoint to see the tank level move while the report stays fixed.</p>
+        <figure class="trend">
+          <div class="trend-labels"><span>Setpoint <output data-diagnostics-setpoint aria-live="off">55%</output></span><span>Last 30 seconds</span></div>
+          <canvas width="512" height="144" aria-hidden="true"></canvas>
+          <figcaption><span class="legend-setpoint">Setpoint</span><span class="legend-reference">Tank level</span><span class="legend-reported">Reported</span></figcaption>
+        </figure>
       </section>
     <section id="research" class="research" aria-labelledby="research-title">
       <div class="wrap work-grid">
