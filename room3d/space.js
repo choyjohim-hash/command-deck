@@ -22,13 +22,14 @@ import { buildReception, reception } from "./reception.js";
 import { buildWorkshopEntrance, workshopEntrance } from "./workshop-entrance.js";
 import { buildWorkshopCampus } from "./workshop-campus.js";
 import { buildCurvedDisplay } from "./control-display.js";
+import { buildPilotRig, pilotRigFootprint } from "./pilot-rig.js";
 
 export const plantWindow = { width: 11.42, height: 3.3, x: 7.30, y: 2.62, z: -3.11 };
 export const spawn = { x: 1.85, y: 1.72, z: 6.50, yaw: -0.43 };
 const workbench = { x: 5.62, z: -2.75, width: 1.65, depth: 11.22 };
 export const deskPanel = { width: 3.47, height: 1.02 };
 const modelStand = { x: -5.48, z: -7.12, width: 1.35, depth: 1.35 };
-export const obstacles = [workbench, modelStand, ...chairFootprints, ...deckFurniture];
+export const obstacles = [workbench, modelStand, ...chairFootprints, ...deckFurniture, pilotRigFootprint];
 
 const stations = [
   { id: "research", title: "CO₂ Sampling", subtitle: "RESEARCH PROPOSAL", kind: "process", z: -7.48 },
@@ -433,6 +434,7 @@ export function createRoom(onMaterialLoad) {
     }
   }
   const { display: overview, alarmDisplay, updateOverview } = buildCommandDeck({ scene, box, texture, lamp, steel, black, pbr });
+  const updateRig = buildPilotRig({ scene, box, texture, steel, black, interactables });
   interactables.push(overview, alarmDisplay);
 
   interactables.push(buildOperatorDesk({ scene, box, texture, desk: workbench, steel, rib, rubber, pbr,
@@ -474,6 +476,7 @@ export function createRoom(onMaterialLoad) {
     liveMonitor(liveDisplay, state);
     updateOverview(state);
     updatePlant(state);
+    updateRig(state);
     const run = controlCaps.get("run");
     const sensor = controlCaps.get("sensor");
     const alarm = controlCaps.get("acknowledge");

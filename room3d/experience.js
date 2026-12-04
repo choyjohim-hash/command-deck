@@ -265,7 +265,8 @@ export function startExperience() {
     targetLabel.textContent = title;
     if (next === selected) return;
     selected?.userData.frame?.color.setHex(0x29423f);
-    selected?.userData.control?.mount.color.setHex(0x354e61);
+    const previousControl = selected?.userData.control;
+    previousControl?.mount.color.setHex(previousControl.restColor ?? 0x354e61);
     next?.userData.frame?.color.setHex(0xb7fcff);
     next?.userData.control?.mount.color.setHex(0x96e4f1);
     selected = next;
@@ -341,7 +342,7 @@ export function startExperience() {
         setTimeout(() => { control.actuator.position.z = control.pressDepth; dirty = true; }, 115);
       }
       document.dispatchEvent(new CustomEvent("tank-command", { detail: control.action }));
-      if (!station) document.querySelector('.room-scene [href="#telemetry"]').click();
+      if (!station && !control.keepView) document.querySelector('.room-scene [href="#telemetry"]').click();
     } else if (!station) {
       openScreen(object);
     }
@@ -701,7 +702,7 @@ export function startExperience() {
       const guides = {
         reception: "Command deck ahead. Workshop entrance behind you.",
         outside: "Walk through the glass doors to reception.",
-        deck: "Click a screen to open it. The instrument bench is by the terrace door.",
+        deck: "Click a screen or try the tank rig beside the instrument bench.",
         lounge: "Pick up the flute or use the soundtrack panel.",
         trophy: "Click a display case to open its exhibit.",
         pool: "Walk around the pool or head back through the terrace door."
