@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a1319">
+  <meta name="description" content="A one-minute process monitoring challenge by Joel Choy. The tank reports 55%. Would you rely on that reading?">
+  <meta property="og:title" content="Can you trust the 55% reading?">
+  <meta property="og:description" content="Raise the setpoint, inspect the evidence and make the operator's call. A one-minute Command Deck challenge.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://choyjohim-hash.github.io/command-deck/challenge/">
+  <meta property="og:image" content="https://choyjohim-hash.github.io/command-deck/command-deck-preview.jpg">
+  <link rel="canonical" href="https://choyjohim-hash.github.io/command-deck/challenge/">
+  <link rel="stylesheet" href="challenge.css">
+  <script src="../tank-model.js" defer></script>
+  <script src="challenge.js" defer></script>
+  <title>Can you trust the 55% reading? | Command Deck</title>
+</head>
+<body>
+  <header class="masthead">
+    <a class="brand" href="../"><span aria-hidden="true">JC</span> Command Deck</a>
+    <button type="button" class="share" id="share">Copy challenge link</button>
+  </header>
+  <div id="share-feedback" class="share-feedback" role="status"></div>
+  <div id="share-fallback" class="share-fallback" hidden>
+    <label for="share-url">Select and copy the challenge link</label>
+    <input id="share-url" readonly>
+  </div>
+  <main>
+    <section class="intro" aria-labelledby="title">
+      <p class="context">OPERATOR CHALLENGE <span>·</span> ABOUT 1 MINUTE</p>
+      <h1 id="title">Can you trust the <em>55%</em> reading?</h1>
+      <p>You’re monitoring a simulated tank. The display reads 55%. Raise the target to 60%, check the evidence, and decide whether to rely on the report.</p>
+    </section>
+    <div class="challenge">
+      <section class="instrument" aria-labelledby="instrument-title">
+        <header class="panel-header">
+          <h2 id="instrument-title">Tank T-101</h2>
+          <span id="run-status">Steady at 55%</span>
+        </header>
+        <dl class="readouts">
+          <div><dt>Reported level</dt><dd><output id="reported">55.0%</output></dd></div>
+          <div><dt>Setpoint</dt><dd><output id="setpoint">55.0%</output></dd></div>
+          <div><dt>Report age</dt><dd><output id="age">—</output></dd></div>
+        </dl>
+        <figure class="plot">
+          <figcaption>Tank response <span class="trend-legend">
+            <span class="legend-reported">Reported</span>
+            <span class="legend-target">Target</span>
+            <span id="actual-legend" class="legend-actual" hidden>Simulated actual</span>
+          </span></figcaption>
+          <canvas id="chart" role="img" aria-label="Reported level and target both start at 55 percent."></canvas>
+        </figure>
+        <div class="instrument-actions">
+          <button type="button" class="primary" id="run">Raise setpoint to 60%</button>
+          <button type="button" id="inspect" disabled>Check report age</button>
+          <button type="button" class="plain" id="reset" disabled>Reset</button>
+        </div>
+        <p id="evidence" class="evidence" role="status">Run the setpoint change to see what the operator sees.</p>
+        <noscript><p>Enable JavaScript to run the simulation.</p></noscript>
+      </section>
+      <section class="decision" aria-labelledby="decision-title">
+        <h2 id="decision-title">What would you do?</h2>
+        <p id="decision-hint">Run the setpoint change and inspect the report age to unlock your decision.</p>
+        <div id="choices" class="choices" role="group" aria-label="Operator decisions">
+          <button type="button" data-choice="trust" disabled>Keep relying on 55%</button>
+          <button type="button" data-choice="verify" disabled>Flag it as stale and verify the level</button>
+          <button type="button" data-choice="alarm" disabled>Declare a high-level alarm</button>
+        </div>
+        <p id="feedback" class="feedback" role="status"></p>
+        <div id="result" class="result" tabindex="-1" hidden>
+          <h3>Good call. Verify before relying on it.</h3>
+          <p id="result-detail"></p>
+          <p>Report age tells you how long it’s been since the last update. On real equipment you’d need an independent measurement to confirm the actual level.</p>
+          <div class="result-actions">
+            <button type="button" id="again">Play again</button>
+            <a href="../">Explore the full 3D tour</a>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer><span>Joel Choy</span><a href="../">Explore the full Command Deck</a></footer>
+</body>
+</html>
