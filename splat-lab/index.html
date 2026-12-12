@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Command deck — Spatial lab / Joel Choy</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c1011;color:#faf8f0;font:14px Arial,sans-serif;overflow:hidden}
+canvas{display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+header,footer{position:fixed;left:0;right:0;pointer-events:none;display:flex;align-items:center;gap:14px;padding:24px 3vw;background:linear-gradient(#060807b3,transparent)}
+header{top:0}footer{bottom:0;align-items:flex-end;justify-content:space-between;background:linear-gradient(transparent,#060807e6);padding-top:64px}
+b,small,.mono{font:600 11px/1.45 Consolas,monospace;letter-spacing:.11em;text-transform:uppercase}
+header b{margin-right:auto}i{display:inline-block;width:23px;height:18px;transform:skew(-24deg);border-inline:6px solid #ffb363;background:linear-gradient(90deg,transparent 24%,#ffb363 24% 76%,transparent)}
+button,a,label{display:inline-flex;align-items:center;justify-content:center;pointer-events:auto;font:inherit;color:inherit;text-decoration:none;background:#101719cc;padding:0 14px;height:39px;border:1px solid #fff3;border-radius:6px;cursor:pointer;white-space:nowrap}
+button:hover,a:hover,label:hover,label:focus-within{background:#344044}button:disabled{opacity:.52;cursor:default}
+input{position:absolute;width:1px;opacity:0}
+h1{font-size:clamp(28px,4vw,65px);letter-spacing:-.052em;font-weight:500;margin:8px 0}
+small{color:#ffc386}p{margin:0;color:#d2d5d4;line-height:1.55}
+section{pointer-events:auto;max-width:100%;border:1px solid #ffffff36;background:#0b1215ed;box-shadow:0 10px 50px #0006;padding:16px;border-radius:12px}
+.row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#state{margin-left:auto;color:#78e4ce;letter-spacing:.05em}
+#report{font:500 30px Arial;letter-spacing:-.04em;margin-right:14px}#target{margin:0 5px}
+#history{height:35px;width:99px;margin-left:auto}
+#info{margin:10px 0;justify-content:space-between}
+#view{color:#13191c;background:#ffbe78;border-color:transparent;font-weight:bold}
+#message{position:fixed;top:15%;left:50%;transform:translateX(-50%);background:#101518dc;padding:12px 18px;border-radius:6px;text-align:center;pointer-events:none}
+[hidden]{display:none!important}
+@media(max-width:850px){footer{flex-direction:column;align-items:start;padding-bottom:12px;gap:10px}section{padding:10px}h1{font-size:26px;margin:3px 0}header{gap:6px;padding-top:12px}button,label,a{padding:0 9px;font-size:12px}header b{font-size:0}#info{margin:6px 0}#history{width:60px}p{font-size:12px}}
+@media(max-height:540px){footer{flex-direction:row;align-items:end;padding:8px}footer article{display:none}section{padding:7px}#info{margin:2px 0}header{padding:6px}button,a,label{height:32px}}
+</style></head>
+<body>
+<header><i></i><b>Joel Choy &nbsp; / &nbsp; Spatial lab</b><label>Open splat<input type="file" id="file" accept=".spz,.ply,.splat"></label><button id="home">Reset view</button><a href="../">Full tour ↗</a></header>
+<div id="message" role="status">Building the depth view…</div>
+<footer><article><small id="mode">01 &nbsp; / &nbsp; Single-view reconstruction</small><h1>Command deck</h1><p id="hint">Drag to look · WASD to move · Scroll to zoom</p></article>
+<section>
+<div class="row mono">T-101 &nbsp; / &nbsp; Tank level <span id="state" role="status">Live</span></div>
+<div class="row" id="info"><span id="report">55.0%</span><button data-action="lower" aria-label="Lower setpoint">−</button><span id="target">SP 55%</span><button data-action="raise" aria-label="Raise setpoint">+</button><canvas id="history" width="198" height="70"></canvas></div>
+<div class="row"><button id="view">Inspect</button><button data-action="sensor">Freeze report</button><button data-action="acknowledge" disabled>Ack</button><button id="reset">Restart</button></div>
+<p id="gauge" hidden></p>
+</section></footer>
+<script src="../tank-model.js"></script><script type="module" src="lab.js"></script></body></html>

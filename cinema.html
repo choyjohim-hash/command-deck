@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Joel Choy, Chemical Engineering student at Imperial College London. Projects in cyber-physical systems, operational technology, process control and engineering AI.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Joel Choy | Command Deck">
+  <meta property="og:description" content="An interactive portfolio featuring projects in cyber-physical systems, process control and engineering AI.">
+  <meta property="og:url" content="https://choyjohim-hash.github.io/command-deck/">
+  <meta property="og:image" content="https://choyjohim-hash.github.io/command-deck/command-deck-preview.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="675">
+  <meta property="og:image:alt" content="An industrial command deck overlooking a process plant at night.">
+  <meta name="theme-color" content="#0d1622">
+  <title>Joel Choy | Command Deck</title>
+  <link rel="stylesheet" href="styles.css?v=shift1">
+  <script src="tank-model.js?v=shift1" defer></script>
+  <link rel="stylesheet" href="shift.css">
+  <script src="telemetry.js?v=shift1" defer></script>
+  <script src="sections.js" defer></script>
+  <script src="soundtrack.js?v=listening-room" defer></script>
+  <link rel="stylesheet" href="campus.css">
+  <script src="campus.js" defer></script>
+  <script src="cinema-room.js" defer></script>
+  <script src="achievements.js" defer></script>
+  <script src="intro.js" defer></script>
+</head>
+<body id="top">
+  <a class="skip" href="#main">Skip to content</a>
+  <main id="main">
+    <section class="room" aria-labelledby="hero-title">
+      <div class="deck-photo" aria-hidden="true"></div>
+      <header class="portfolio-masthead">
+        <span class="portfolio-wordmark">JC <span>Joel Choy</span></span>
+        <nav aria-label="Portfolio navigation">
+          <a href="#work" data-monitor-link>Work</a>
+          <button type="button" data-achievement-open>Achievements</button>
+          <a href="#about" data-monitor-link>About</a>
+          <a href="https://www.linkedin.com/in/joel-choy-6b15773a9/">Contact</a>
+        </nav>
+      </header>
+      <div class="room-intro">
+        <p class="eyebrow">Joel Choy · Imperial College London</p>
+        <h1 id="hero-title">Can you trust<br><em>the signal?</em></h1>
+        <p class="intro intro-animation"><span data-intro-copy>I study chemical engineering and build tools for understanding how physical systems behave. My work spans acoustic sensing, process control and applied machine learning.</span><span class="intro-typing" aria-hidden="true"></span></p>
+        <nav class="deck-quick-links" aria-label="Portfolio shortcuts">
+          <button class="tour-entry deck-primary" type="button" data-enter-tour hidden><span data-tour-label>Explore the 3D campus</span> <span aria-hidden="true">→</span></button>
+          <a href="deck-world/cinema.html">Walk the operator room</a>
+          <a href="https://virtual-tour.imperial.ac.uk/explore/your-subject/chemical-engineering?study_level=not-sure&amp;subject_area=chemical-engineering" target="_blank" rel="noopener">Imperial’s 360° tour ↗</a>
+          <button type="button" data-shift>Operate T-101</button>
+          <a href="challenge/">Try the 55% challenge</a>
+          <button type="button" data-campus>Visit Imperial on film</button>
+        </nav>
+        <p class="deck-availability">Open to summer 2027 internships</p>
+      </div>
+      <nav class="portfolio-projects" aria-label="Featured work">
+        <a href="#work" data-monitor-link><span>Acoustic sensing · Prototype</span><strong>EchoFlow <b aria-hidden="true">↗</b></strong></a>
+        <a href="#research" data-monitor-link><span>OT resilience · Research proposal</span><strong>CO₂ sampling integrity <b aria-hidden="true">↗</b></strong></a>
+        <a href="#ai-work" data-monitor-link><span>Process control · Simulation</span><strong>Engineering with AI agents <b aria-hidden="true">↗</b></strong></a>
+      </nav>
+      <header class="tour-chrome">
+        <div class="tour-location">
+          <span class="tour-mark" aria-hidden="true">JC</span>
+          <div><p class="tour-name" data-room-name>Command deck</p><p class="tour-guide" data-room-guide>Choose a monitor to explore.</p></div>
+        </div>
+        <button class="room-shortcut visit" data-campus>Field guide</button>
+        <button type="button" class="room-shortcut shift-chip" data-shift> T-101 </button>
+        <button type="button" class="room-shortcut portfolio-return" data-exit-tour><span aria-hidden="true">←</span> Portfolio</button>
+      </header>
+      <div class="room-controls" hidden>
+        <div class="walk-controls" hidden>
+          <button type="button" class="enter-room">Walk around</button>
+          <button type="button" class="pool-ladder-control" data-pool-ladder hidden>Climb in</button>
+        </div>
+        <div class="camera-controls" aria-label="Room camera" role="group">
+          <button type="button" data-pan="-1" aria-label="Look left">Look left</button>
+          <button type="button" data-reset-camera>Reset view</button>
+          <button type="button" data-pan="1" aria-label="Look right">Look right</button>
+        </div>
+        <div class="room-menus">
+          <nav class="room-destinations" aria-label="Rooms" hidden>
+            <button type="button" class="room-shortcut" data-room-shortcut="outside">Forecourt</button>
+            <button type="button" class="room-shortcut" data-room-shortcut="reception">Reception</button>
+            <button type="button" class="room-shortcut" data-room-shortcut="lab">Lab</button>
+            <button type="button" class="room-shortcut" data-room-shortcut="deck" aria-current="location">Command deck</button>
+            <button type="button" class="room-shortcut" data-room-shortcut="lounge">Music lounge</button>
+            <button type="button" class="room-shortcut" data-room-shortcut="trophy">Trophy room</button>
+            <button type="button" class="room-shortcut" data-room-shortcut="plant">Plant walk</button>
+            <button type="button" class="room-shortcut" data-room-shortcut="pool">Pool terrace</button>
+          </nav>
+          <button type="button" class="room-shortcut door-toggle" data-door-toggle="lab" hidden aria-pressed="false">Open lab door</button>
+          <button type="button" class="room-shortcut door-toggle" data-door-toggle="reception" hidden aria-pressed="false">Open reception door</button>
+          <button type="button" class="room-shortcut door-toggle" data-door-toggle="outside" hidden aria-pressed="false">Open outside door</button>
+          <button type="button" class="room-shortcut door-toggle" data-door-toggle="lounge" hidden aria-pressed="false">Open lounge door</button>
+          <button type="button" class="room-shortcut door-toggle" data-door-toggle="trophy" hidden aria-pressed="false">Open trophy door</button>
+          <button type="button" class="room-shortcut door-toggle" data-door-toggle="plant" hidden aria-pressed="false">Open plant door</button>
+          <button type="button" class="room-shortcut door-toggle" data-door-toggle="pool" hidden aria-pressed="false">Open terrace door</button>
+          <details class="soundtrack" name="room-menu">
+            <summary>Soundtrack</summary>
+            <div class="soundtrack-panel">
+              <section class="local-soundtrack" aria-label="In-room audio player">
+                <h3>Play local audio</h3>
+                <label for="soundtrack-files">Choose audio files you have permission to use</label>
+                <input id="soundtrack-files" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac" multiple>
+                <label for="soundtrack-track" hidden>Track</label>
+                <select id="soundtrack-track" hidden></select>
+                <audio id="soundtrack-audio" controls preload="metadata" hidden aria-label="Soundtrack audio"></audio>
+                <p id="soundtrack-status" role="status"></p>
+              </section>
+              <p>Playlist picks open in Spotify.</p>
+              <section aria-label="Bruno Mars">
+                <h3>Bruno Mars</h3>
+                <ul>
+                  <li><a href="https://open.spotify.com/track/30raivfq7rSt5nKltiHfzG" target="_blank" rel="noopener noreferrer">Moonshine</a></li>
+                  <li><a href="https://open.spotify.com/track/55h7vJchibLdUkxdlX3fK7" target="_blank" rel="noopener noreferrer">Treasure</a></li>
+                  <li><a href="https://open.spotify.com/track/3w3y8KPTfNeOKPiqUTakBh" target="_blank" rel="noopener noreferrer">Locked out of Heaven</a></li>
+                </ul>
+              </section>
+              <section aria-label="IU">
+                <h3>IU</h3>
+                <ul>
+                  <li><a href="https://open.spotify.com/track/5xrtzzzikpG3BLbo4q1Yul" target="_blank" rel="noopener noreferrer">LILAC</a></li>
+                  <li><a href="https://open.spotify.com/track/3P3UA61WRQqwCXaoFOTENd" target="_blank" rel="noopener noreferrer">Through the Night</a></li>
+                  <li><a href="https://open.spotify.com/track/53g7ZIvZE47H9pwXPFYMCH" target="_blank" rel="noopener noreferrer">Love wins all</a></li>
+                </ul>
+              </section>
+              <p class="poster-credits">Poster photographs by <a href="https://commons.wikimedia.org/wiki/File:IU_singer.jpg" target="_blank" rel="noopener noreferrer">Marie Claire Korea</a> (<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener noreferrer">CC BY 3.0</a>) and <a href="https://commons.wikimedia.org/wiki/File:Bruno_Mars_-_24K_Magic_Tour_2017.jpg" target="_blank" rel="noopener noreferrer">slgckgc</a> (<a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener noreferrer">CC BY 2.0</a>). Photos scaled and framed for the room.</p>
+              <p class="poster-credits">Concert photographs by <a href="https://commons.wikimedia.org/wiki/File:191124_Love_Poem_%EC%84%9C%EC%9A%B8%EC%BD%98%EC%84%9C%ED%8A%B8_IU.jpg" target="_blank" rel="noopener noreferrer">월아조운's</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>) and <a href="https://commons.wikimedia.org/wiki/File:Bruno_Mars_2010.jpg" target="_blank" rel="noopener noreferrer">Brothers Le</a> (<a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener noreferrer">CC BY 2.0</a>). Photos resized and framed for the room.</p>
+            </div>
+          </details>
+          <details class="screen-directory" name="room-menu">
+            <summary>Monitors</summary>
+            <nav aria-label="Monitors">
+              <a href="#research" data-monitor-link>CO₂ sampling</a>
+              <a href="#work" data-monitor-link>EchoFlow</a>
+              <a href="#ai-work" data-monitor-link>AI workflow</a>
+              <a href="#experiments" data-monitor-link>Projects</a>
+              <a href="#about" data-monitor-link>About</a>
+              <a href="#telemetry" data-monitor-link>Process monitor</a>
+              <a href="#process-overview" data-monitor-link>Wall process overview</a>
+              <a href="#ot-diagnostics" data-monitor-link>OT diagnostics</a>
+            </nav>
+          </details>
+        </div>
+      </div>
+      <div class="room-view" id="panel">
+        <canvas class="room-canvas" aria-label="First-person 3D command deck and connected rooms" tabindex="-1" hidden></canvas>
+        <div class="pool-water-tint" aria-hidden="true"></div>
+        <div class="touch-tour-controls" hidden>
+          <div class="touch-move" role="group" aria-label="Movement">
+            <button type="button" data-move="KeyW" aria-label="Move forward">↑</button>
+            <button type="button" data-move="KeyA" aria-label="Step left">←</button>
+            <button type="button" data-move="KeyS" aria-label="Move back">↓</button>
+            <button type="button" data-move="KeyD" aria-label="Step right">→</button>
+          </div>
+          <div class="touch-actions">
+            <button type="button" data-pause-walk>Menu</button>
+            <button type="button" data-replay-welcome hidden>Replay welcome</button>
+            <button type="button" data-swim-depth hidden>Dive</button>
+            <button type="button" data-touch-ladder hidden>Climb out</button>
+          </div>
+        </div>
+        <div class="room-reticle" aria-hidden="true" hidden></div>
+        <p class="room-target" aria-live="off" hidden></p>
+        <p class="room-play-hint" hidden></p>
+        <p class="reception-greeting" role="status" aria-label="Receptionist"></p>
+        <section class="flute-player" aria-label="Play the platinum flute" hidden>
+          <div class="flute-heading">
+            <h2>Platinum flute</h2>
+            <button type="button" data-return-flute>Return flute</button>
+          </div>
+          <p>Click a note or press <kbd>1</kbd>–<kbd>8</kbd>.</p>
+          <div class="flute-keys" role="group" aria-label="Flute notes">
+            <button type="button" data-flute-note="C5"><span>C5</span><kbd>1</kbd></button>
+            <button type="button" data-flute-note="D5"><span>D5</span><kbd>2</kbd></button>
+            <button type="button" data-flute-note="E5"><span>E5</span><kbd>3</kbd></button>
+            <button type="button" data-flute-note="F5"><span>F5</span><kbd>4</kbd></button>
+            <button type="button" data-flute-note="G5"><span>G5</span><kbd>5</kbd></button>
+            <button type="button" data-flute-note="A5"><span>A5</span><kbd>6</kbd></button>
+            <button type="button" data-flute-note="B5"><span>B5</span><kbd>7</kbd></button>
+            <button type="button" data-flute-note="C6"><span>C6</span><kbd>8</kbd></button>
+          </div>
+          <p data-flute-status role="status" aria-label="Last note"></p>
+        </section>
+        <div class="room-scene">
+          <img class="room-image" src="command-deck-photo.webp" width="1672" height="941" alt="Industrial command deck with a row of monitors along the plant windows.">
+          <nav class="room-monitors" aria-label="Control room monitors">
+            <a class="screen screen-research" href="#research" data-screen><span>CO₂ sampling</span></a>
+            <a class="screen screen-echoflow" href="#work" data-screen><span>EchoFlow</span></a>
+            <a class="screen screen-agents" href="#ai-work" data-screen><span>AI workflow</span></a>
+            <a class="screen screen-projects" href="#experiments" data-screen><span>Projects</span></a>
+            <a class="screen screen-about" href="#about" data-screen><span>About</span></a>
+            <a class="screen screen-telemetry" href="#telemetry" data-screen><span>Process monitor</span></a>
+            <a href="#process-overview" data-screen data-monitor-section="telemetry" hidden>Wall process overview</a>
+            <a href="#ot-diagnostics" data-screen data-monitor-anchor="telemetry" hidden>OT diagnostics</a>
+          </nav>
+        </div>
+        <section class="monitor-surface" hidden>
+          <div class="screen-header">
+            <button type="button" class="back-to-room">Back to the room</button>
+            <nav class="reading-navigation" aria-label="Read more">
+              <a href="#work" data-monitor-link>EchoFlow</a>
+              <a href="#research" data-monitor-link>CO₂ sampling</a>
+              <a href="#ai-work" data-monitor-link>AI workflow</a>
+              <a href="#about" data-monitor-link>About</a>
+            </nav>
+          </div>
+          <div class="screen-content" tabindex="0"></div>
+        </section>
+      </div>
+    </section>
+    <div class="room-sections">
+      <section id="telemetry" class="console" aria-labelledby="console-title" data-state="normal">
+        <div class="console-header">
+          <div><p class="eyebrow">T-101 · Simulation</p><h2 id="console-title">Process monitor</h2></div>
+          <span class="indicator" id="indicator">Live telemetry</span>
+        </div>
+        <dl class="tank-readouts">
+          <div><dt>Setpoint</dt><dd><output id="tank-setpoint" aria-live="off">55%</output></dd></div>
+          <div><dt>Tank level</dt><dd><output id="tank-level" aria-live="off">55.0%</output></dd></div>
+          <div><dt>Reported</dt><dd><output id="tank-reported" aria-live="off">55.0%</output></dd></div>
+        </dl>
+        <p class="telemetry-status" id="telemetry-status" role="status">No active alarms</p>
+        <button type="button" class="room-shortcut shift-open" data-shift>Operations &amp; alarm journal ↗</button>
+        <figure class="trend">
+          <div class="trend-labels"><span>Tank level (%)</span><span>Last 30 seconds</span></div>
+          <canvas width="620" height="194" aria-hidden="true"></canvas>
+          <figcaption><span class="legend-setpoint">Setpoint</span><span class="legend-reference">Tank level</span><span class="legend-reported">Reported</span></figcaption>
+        </figure>
+        <details class="tank-controls" hidden>
+          <summary>Screen controls</summary>
+          <div class="console-controls" role="group" aria-label="Tank controls">
+            <button type="button" data-tank-action="lower" aria-label="Decrease setpoint">−5%</button>
+            <button type="button" data-tank-action="raise" aria-label="Increase setpoint">+5%</button>
+            <button type="button" data-tank-action="run" aria-pressed="true">Run</button>
+            <button type="button" data-tank-action="sensor" aria-pressed="false">Hold sensor</button>
+            <button type="button" data-tank-action="acknowledge">Acknowledge alarm</button>
+          </div>
+          <p>High alarm at 75%. Low alarm at 30%. Holding the sensor freezes its last report while the tank can still move.</p>
+        </details>
+      </section>
+      <section id="ot-diagnostics" class="console" aria-labelledby="diagnostics-title" data-state="normal">
+        <div class="console-header">
+          <div><p class="eyebrow">Tank simulator</p><h2 id="diagnostics-title">OT diagnostics</h2></div>
+          <span class="indicator" data-diagnostics-status role="status">Signal live</span>
+        </div>
+        <dl class="tank-readouts">
+          <div><dt>Tank level</dt><dd><output data-diagnostics-level aria-live="off">55.0%</output></dd></div>
+          <div><dt>Reported</dt><dd><output data-diagnostics-reported aria-live="off">55.0%</output></dd></div>
+          <div><dt>Report age</dt><dd><output data-diagnostics-age aria-live="off">0.0 s</output></dd></div>
+        </dl>
+        <div class="console-controls" role="group" aria-label="Diagnostics controls">
+          <button type="button" data-tank-action="lower" aria-label="Decrease setpoint">−5%</button>
+          <button type="button" data-tank-action="raise" aria-label="Increase setpoint">+5%</button>
+          <button type="button" data-tank-action="sensor" aria-pressed="false" data-diagnostics-hold>Hold signal</button>
+        </div>
+        <p class="diagnostics-instruction">Hold the signal, then change the setpoint to see the tank level move while the report stays fixed.</p>
+        <button type="button" class="room-shortcut shift-open" data-shift>Operations &amp; alarm journal ↗</button>
+        <figure class="trend">
+          <div class="trend-labels"><span>Setpoint <output data-diagnostics-setpoint aria-live="off">55%</output></span><span>Last 30 seconds</span></div>
+          <canvas width="512" height="144" aria-hidden="true"></canvas>
+          <figcaption><span class="legend-setpoint">Setpoint</span><span class="legend-reference">Tank level</span><span class="legend-reported">Reported</span></figcaption>
+        </figure>
+      </section>
+    <section id="research" class="research" aria-labelledby="research-title">
+      <div class="wrap work-grid">
+        <div class="project">
+          <p class="eyebrow">Summer 2027 UROP proposal</p>
+          <h2 id="research-title">Where should we sample next?</h2>
+          <p class="project-lead">A carbon capture absorber has several sampling heights and a shared CO₂ analyser. By the time it moves to the next point, the process may already have changed.</p>
+          <p>I’m designing an offline study to test whether machine learning can choose the next sampling point after a gas-flow change. All three methods would use the same physics-based estimator and get the same amount of measurement time.</p>
+          <div class="method-panel" data-section-controls>
+            <div class="section-switches" data-switches aria-label="Sampling strategies" hidden>
+              <button type="button" id="fixed-button" aria-controls="fixed-strategy">Fixed scan</button>
+              <button type="button" id="physics-button" aria-controls="physics-strategy">Physics rule</button>
+              <button type="button" id="ml-button" aria-controls="ml-strategy">ML-guided</button>
+            </div>
+            <div id="fixed-strategy" data-switch-panel><p>Follow a predefined sequence, moving between heights in the same order throughout the run.</p></div>
+            <div id="physics-strategy" data-switch-panel><p>Choose the sample expected to reduce uncertainty the most per second, accounting for analyser switching and settling time.</p></div>
+            <div id="ml-strategy" data-switch-panel><p>Use a model trained on simulated runs to predict which candidate would give the smallest error in the estimated CO₂ profile.</p></div>
+          </div>
+        </div>
+        <figure class="sampling">
+          <h3>One analyser, three readings</h3>
+          <table aria-label="Illustrative sequential sampling schedule">
+            <thead><tr><th scope="col">Height</th><th scope="col">First</th><th scope="col">Next</th><th scope="col">Later</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Upper</th><td><span class="sample-mark">Read</span></td><td></td><td></td></tr>
+              <tr><th scope="row">Middle</th><td></td><td><span class="sample-mark">Read</span></td><td></td></tr>
+              <tr><th scope="row">Lower</th><td></td><td></td><td><span class="sample-mark">Read</span></td></tr>
+            </tbody>
+          </table>
+          <figcaption>Illustrative scan. Historical records can show where and when a reading was taken. The simulator would provide a reference profile and test alternative sampling choices.</figcaption>
+        </figure>
+      </div>
+    </section>
+    <section id="work" class="work" aria-labelledby="work-title">
+      <div class="wrap">
+        <div class="work-grid">
+          <div class="project">
+            <p class="eyebrow">Global Challenge Lab · 2026</p>
+            <h2 id="work-title">EchoFlow</h2>
+            <p class="project-lead">Could a sensor clipped to the outside of a tube tell when flow is normal, reduced or stopped?</p>
+            <p>EchoFlow explores that question for tubing used in manual peritoneal dialysis. I worked on the digital prototype that turns simulated flow into synthetic audio and estimates the flow state from the signal.</p>
+            <a class="text-link" href="https://github.com/choyjohim-hash/EchoFlow-Project-for-Global-Challenge-Lab-2026">View project on GitHub</a>
+          </div>
+          <figure class="result" aria-labelledby="result-title">
+            <div class="eyebrow">One held-out example</div>
+            <h3 id="result-title">The model predicted reduced flow</h3>
+            <div class="score"><strong>84<span>%</span></strong><span>Model score for<br>reduced flow</span></div>
+            <div class="meter" aria-hidden="true"><span></span></div>
+            <div class="ticks" aria-hidden="true"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div>
+            <figcaption>The input was one synthetic restriction example. This score describes that prediction alone.</figcaption>
+          </figure>
+        </div>
+        <div class="method-panel pipeline-controls" data-section-controls>
+          <div class="section-switches" data-switches aria-label="EchoFlow workflow" hidden>
+            <button type="button" id="simulate-flow-button" aria-controls="simulate-flow">Simulate flow</button>
+            <button type="button" id="audio-button" aria-controls="represent-audio">Represent sound</button>
+            <button type="button" id="classify-button" aria-controls="classify-flow">Classify state</button>
+          </div>
+          <div id="simulate-flow" data-switch-panel><p>MATLAB and Simscape generated hydraulic traces across different flow conditions.</p></div>
+          <div id="represent-audio" data-switch-panel><p>Python turned those traces into synthetic audio and extracted 233 signal features per window.</p></div>
+          <div id="classify-flow" data-switch-panel><p>A random forest predicted the flow state. Whole synthetic sessions were held out for testing.</p></div>
+        </div>
+        <div class="evidence">
+          <h3>What the simulation showed</h3>
+          <p>The pipeline could take simulated hydraulics through to a flow-state prediction. A controlled tubing experiment would test whether real vibration signals remain distinguishable after repositioning and remounting the sensor.</p>
+        </div>
+      </div>
+    </section>
+    <section id="ai-work" class="ai-work" aria-labelledby="ai-title">
+      <div class="wrap">
+        <div class="work-grid">
+          <div class="project">
+            <p class="eyebrow">AI in my engineering work</p>
+            <h2 id="ai-title">Separate roles. Independent checks.</h2>
+            <p class="project-lead">I’ve used AI agents to develop engineering software, run simulations and check results.</p>
+            <p>In one controller experiment, I assigned separate agents to model the process, tune a PI controller, simulate it under realistic constraints and independently recompute the results. I set the acceptance criteria and used the separate checks to assess what the simulations supported.</p>
+          </div>
+          <aside class="result agent-result" aria-label="Controller simulation result">
+            <p class="eyebrow">Final simulation suite</p>
+            <p class="agent-number">13,770</p>
+            <p>The retuned controller passed all cases in the declared test suite, which included sensor delay, noise and actuator limits. A separate numerical implementation agreed on each pass or fail decision.</p>
+          </aside>
+        </div>
+        <div class="method-panel pipeline-controls" data-section-controls>
+          <div class="section-switches" data-switches aria-label="Controller experiment workflow" hidden>
+            <button type="button" id="model-button" aria-controls="agent-model">Model</button>
+            <button type="button" id="design-button" aria-controls="agent-design">Design</button>
+            <button type="button" id="run-button" aria-controls="agent-run">Simulate</button>
+            <button type="button" id="verify-button" aria-controls="agent-verify">Verify</button>
+          </div>
+          <div id="agent-model" data-switch-panel><p>Define how the process, sensor and actuator behave.</p></div>
+          <div id="agent-design" data-switch-panel><p>Tune the controller on development runs against fixed acceptance criteria.</p></div>
+          <div id="agent-run" data-switch-panel><p>Keep the selected controller fixed while testing it on held-out cases.</p></div>
+          <div id="agent-verify" data-switch-panel><p>Use a separate implementation to recompute the outcomes and compare pass or fail decisions.</p></div>
+        </div>
+      </div>
+    </section>
+    <section id="experiments" class="experiments wrap" aria-labelledby="experiments-title">
+      <h2 id="experiments-title">Other projects</h2>
+      <div class="experiment-grid">
+        <article>
+          <p class="eyebrow">Learning tool prototype</p>
+          <h3>Steward</h3>
+          <p>A study workspace for process dynamics and control. It connects explanations to their source passages, checks the maths for supported equations and keeps ambiguous notation visible for review.</p>
+          <details><summary>What the prototype checks</summary><p>For supported models, it can check a proposed solution against the differential equation and initial conditions. It keeps the relevant source passage beside the result.</p></details>
+        </article>
+        <article>
+          <p class="eyebrow">Simulation study design</p>
+          <h3>Two-tank resilience</h3>
+          <p>I’m exploring how local control, physics-based monitoring and independent shutdowns can keep a water-transfer process within its operating limits when a sensor reading or supervisory link becomes unreliable.</p>
+          <details><summary>What I plan to compare</summary><p>I plan to compare basic checks with monitoring based on the tank inventory balance, using the same simulated trips in both cases.</p></details>
+        </article>
+      </div>
+    </section>
+    <section id="about" class="about wrap" aria-labelledby="about-title">
+      <div>
+        <p class="eyebrow">About</p>
+        <h2 id="about-title">From listening<br> to monitoring.</h2>
+      </div>
+      <div>
+        <p>I’m an MEng Chemical Engineering student at Imperial College London. My background in music drew me to acoustics and to a question I still come back to in engineering. What can a signal tell you about the system that produced it?</p>
+        <p>That question now takes me into process systems engineering, control and Industry 4.0. My interest in OT cybersecurity starts with a practical question. How can industrial systems recognise unreliable data and stay within safe operating limits when parts of the system fail?</p>
+        <p>I’m looking for summer 2027 opportunities in engineering modelling, applied machine learning and industrial monitoring.</p>
+        <ul class="profile-links">
+          <li><a href="https://github.com/choyjohim-hash">GitHub</a></li>
+          <li><a href="https://www.linkedin.com/in/joel-choy-6b15773a9/">LinkedIn</a></li>
+        </ul>
+      </div>
+    </section>
+    </div>
+  </main>
+  <dialog class="achievement-dialog" aria-labelledby="achievements-title">
+    <header class="achievement-heading">
+      <h2 id="achievements-title">Trophy room</h2>
+      <form method="dialog"><button type="submit" aria-label="Close trophy room" autofocus>Close</button></form>
+    </header>
+    <div class="achievement-grid">
+      <article data-achievement="echo">
+        <p class="eyebrow">Global Challenge Lab · 2026</p>
+        <h3>EchoFlow</h3>
+        <p>I helped build and presented a prototype that connects simulated dialysis tubing hydraulics to synthetic audio and a flow-state classifier. I proposed a bench test to check whether the approach works with real sensor signals.</p>
+        <a href="https://github.com/choyjohim-hash/EchoFlow-Project-for-Global-Challenge-Lab-2026">View EchoFlow on GitHub</a>
+      </article>
+      <article data-achievement="acoustic">
+        <p class="eyebrow">Independent project · 2026</p>
+        <h3>Acoustic Flow Monitor</h3>
+        <p>I built a Python pipeline to estimate tap opening from audio using 153 labelled recordings. I split training and evaluation by recording so windows from the same recording stayed together.</p>
+        <a href="https://github.com/choyjohim-hash/Acoustic-flow-monitor">View the acoustic monitor on GitHub</a>
+      </article>
+      <article data-achievement="academics">
+        <p class="eyebrow">Academic milestones</p>
+        <h3>Chemical engineering foundations</h3>
+        <ul>
+          <li>73% Year 1 average in MEng Chemical Engineering at Imperial.</li>
+          <li>Three A*s at International A Level in Physics, Chemistry and Mathematics.</li>
+          <li>Distinction in the International Chemistry Quiz.</li>
+        </ul>
+      </article>
+      <article data-achievement="music">
+        <p class="eyebrow">Music performance</p>
+        <h3>ABRSM Performance Grade 6</h3>
+        <p>Passed Grade 6 flute performance. Playing the flute sparked my interest in how acoustics can reveal what’s happening in a physical system.</p>
+      </article>
+    </div>
+  </dialog>
+  <dialog id="campus" aria-labelledby="campus-title">
+    <header><small>COMMAND DECK / FIELD GUIDE</small><button id="close-guide" aria-label="Close guide">Close ×</button></header>
+    <h2 id="campus-title"></h2>
+    <p id="campus-copy"></p>
+    <nav id="instruments" aria-label="Instrument notes" hidden></nav>
+    <div id="campus-film"></div>
+    <p id="campus-credit"></p>
+    <footer><a id="film-link" target="_blank" rel="noopener">Watch on YouTube ↗</a>
+    <a href="https://virtual-tour.imperial.ac.uk/explore/your-subject/chemical-engineering?study_level=not-sure&amp;subject_area=chemical-engineering" target="_blank" rel="noopener">Imperial’s 360° tour ↗</a></footer>
+    <nav id="campus-route" aria-label="Campus route"></nav>
+  </dialog>
+  <dialog id="shift" aria-labelledby="shift-name">
+    <header><div><small>COMMAND DECK / SIMULATOR</small><h2 id="shift-name">T-101 · Surge vessel</h2></div>
+      <button data-close-shift autofocus>Close ×</button></header>
+    <div class="shift-body">
+      <div class="shift-status" role="status"></div>
+      <div class="shift-grid">
+        <div class="shift-process">
+          <div class="shift-metrics"><span>Target<b id="sp"></b></span><span>Report<b id="pv"></b></span><span>Age<b id="age"></b></span></div>
+          <svg viewBox="0 0 400 162" role="img" aria-label="Local tank gauge and measured flow rates">
+            <defs><clipPath id="vessel"><rect x="147" y="15" width="106" height="130" rx="18"/></clipPath></defs>
+            <path d="M18 65 H147 M253 123 H380" stroke="#72929a" stroke-width="6"/>
+            <path d="M116 57 l13 8 -13 8 M357 115 l13 8 -13 8" fill="#bbf7ed"/>
+            <circle cx="63" cy="65" r="15" stroke="#8ad9ce" fill="#132e37"/><path d="M56 57 L72 65 56 73Z" fill="#8ad9ce"/>
+            <rect id="inventory" x="147" width="106" clip-path="url(#vessel)" fill="#226e77"/>
+            <rect x="147" y="15" width="106" height="130" rx="18" stroke="#8ad9ce" fill="none" stroke-width="2"/>
+            <path id="target-line" stroke="#e4bcff" stroke-dasharray="5 3" stroke-width="2"/>
+            <text x="16" y="22">INLET</text><text id="inlet" x="16" y="42"/>
+            <text x="279" y="83">OUTLET</text><text id="outlet" x="279" y="103"/>
+            <text x="200" y="40" text-anchor="middle">LOCAL</text><text id="local" x="200" y="126" text-anchor="middle"/>
+          </svg>
+          <div class="shift-legend">Local gauge <span>Report</span> <em>Target</em> </div>
+          <canvas aria-label="Last 30 seconds of tank data"></canvas>
+        </div>
+        <div class="shift-actions">
+          <h3>Operator controls</h3>
+          <div><button data-tank-action="lower">−5%</button><button data-tank-action="raise">+5%</button><button data-tank-action="run">Pause flow</button></div>
+          <button data-tank-action="load"></button>
+          <button data-tank-action="sensor"></button>
+          <button data-tank-action="acknowledge">Acknowledge alarms</button>
+          <button data-tank-action="inspect">Check local gauge</button>
+          <p id="shift-next"></p>
+          <button id="incident">New shift · 55% incident</button>
+          <button id="tour-route">Inspect in 3D →</button>
+        </div>
+      </div>
+      <div class="shift-tools"><h3>Shift journal</h3><div><button id="view-csv">View CSV</button> <button id="export-shift">Export CSV ↓</button></div></div>
+      <textarea hidden readonly aria-label="Shift CSV, select all to copy" id="csv-data" rows="6"></textarea>
+      <small>Elapsed · Event · Local / Report</small>
+      <ol id="shift-log"></ol>
+      <details><summary>Model and limits</summary><p>100 L tank. Inlet flow equals 5 + (target − local level) / 3.1 L/s, limited to 0–10 L/s. The outlet draws 5 or 8 L/s. Local proportional control keeps working when the display link freezes. Pausing stops both flows. The clock runs while this page is visible.</p>
+      <p>Reports older than or equal to 1.5 s trigger a stale alarm. High and low alarms use the reported level at 75% and 30%, with 2 points of hysteresis. Acknowledging records a response. Fresh measurements clear a stale alarm. Export includes the last 10 minutes of samples and up to 250 events in this tab. Starting an incident resets this shift.</p></details>
+    </div>
+  </dialog>
+</body>
+</html>

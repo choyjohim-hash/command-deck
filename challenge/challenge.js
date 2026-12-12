@@ -6,7 +6,7 @@
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const samplePeriod = .20;
   const testDuration = 5;
-  const interval = 100;
+  const interval = samplePeriod * 1000;
   let tank;
   let samples;
   let timer;
@@ -14,7 +14,7 @@
   const percent = (value) => value.toFixed(1) + "%";
 
   function sample() {
-    return { level: tank.level, reported: tank.reported, setpoint: tank.setpoint };
+    return tank.snapshot();
   }
 
   function drawTrend() {
@@ -185,6 +185,11 @@
       input.focus();
       input.select();
     }
+  });
+  byId("continue-shift").addEventListener("click", () => {
+    try {
+      sessionStorage.setItem("deck-handoff", JSON.stringify({ tank: tank.save(), samples }));
+    } catch { /* The deck can reconstruct this deterministic trial without storage. */ }
   });
   reset();
   new ResizeObserver(drawTrend).observe(canvas);
