@@ -1,7 +1,8 @@
+import { emitter } from "./luminaires.js";
 import {
   BoxGeometry, Color, CurvePath, CylinderGeometry, Group, InstancedMesh, LineCurve3,
   Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, QuadraticBezierCurve3,
-  SphereGeometry, SpotLight, TubeGeometry, Vector3,
+  RepeatWrapping, SphereGeometry, SpotLight, TubeGeometry, Vector3,
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
@@ -18,15 +19,23 @@ export function buildPlantExterior({ scene, box, steel, pbr, texture }) {
 
   const stainless = steel.clone();
   stainless.color.setHex(0xaec1ca);
-  stainless.metalness = .46;
-  stainless.roughness = .36;
+  stainless.metalness = .65;
+  stainless.roughness = .29;
+  // Use a finer brush pitch on the large shells than on hand-sized finishes.
+  const jacket = stainless.clone();
+  jacket.map=stainless.map.clone();
+  jacket.map.repeat.set(3,6);
+  jacket.map.wrapS=jacket.map.wrapT=RepeatWrapping;
+  jacket.map.needsUpdate=true;
+  jacket.bumpMap=jacket.map;
+  jacket.bumpScale=.0012;
   const frame = new MeshStandardMaterial({ color: 0x3f525b, metalness: .31, roughness: .56 });
   const dark = new MeshStandardMaterial({ color: 0x202b33, metalness: .21, roughness: .74 });
   const safety = new MeshStandardMaterial({ color: 0xc99a43, metalness: .14, roughness: .51 });
   const painted = new MeshStandardMaterial({ color: 0x50786c, metalness: .28, roughness: .49 });
   const concrete = new MeshStandardMaterial({ color: 0x6e7676, roughness: .80 });
-  const amber = new MeshBasicMaterial({ color: 0xffd59d, toneMapped: false });
-  const ice = new MeshBasicMaterial({ color: 0xc0e2fa, toneMapped: false });
+  const amber = emitter(0xffb869,7);
+  const ice = emitter(0xb1ddff,5.5);
   const distantWindows = new MeshBasicMaterial({ color: 0x916849, toneMapped: false });
   const paving = pbr("concrete", { color: 0x5c6570, repeats: [12, 12], relief: .21, roughnessRange: [.70, .92] });
   const yard = box(40, .22, 48, 28, yardLevel - .12, -5, paving, plant);
@@ -34,7 +43,9 @@ export function buildPlantExterior({ scene, box, steel, pbr, texture }) {
 
   const cuboid = new BoxGeometry();
   const cylinder = new CylinderGeometry(1, 1, 1, 32);
-  const dome = new SphereGeometry(1, 32, 12);
+  const shellGeometry = new CylinderGeometry(1,1,1,96);
+  const nut = new CylinderGeometry(1,1,1,6);
+  const dome = new SphereGeometry(1, 96, 24);
   const transform = new Object3D();
   const batches = new Map();
   const pipeMeshes = new Map();
@@ -79,13 +90,22 @@ export function buildPlantExterior({ scene, box, steel, pbr, texture }) {
       from = departure;
     }
     path.add(new LineCurve3(from, points.at(-1)));
-    const tube = new TubeGeometry(path, Math.max(18, Math.ceil(path.getLength() * 5)), radius, 12, false);
+    const tube = new TubeGeometry(path, Math.max(18, Math.ceil(path.getLength() * 5)), radius, 24, false);
     if (!pipeMeshes.has(material)) pipeMeshes.set(material, []);
     pipeMeshes.get(material).push(tube);
 
     for (const [a, b] of [[points[0], points[1]], [points.at(-1), points.at(-2)]]) {
       const flangeEnd = a.clone().lerp(b, .085 / a.distanceTo(b));
-      member(a.toArray(), flangeEnd.toArray(), radius * 1.32, frame, true);
+      const axis=flangeEnd.clone().sub(a).normalize();
+      const at=d=>a.clone().addScaledVector(axis,d);
+      for (const d of [.021,.067])place(cylinder,stainless,at(d),[radius*1.48,.037,radius*1.48],axis);
+      place(cylinder,dark,at(.044),[radius*1.42,.01,radius*1.42],axis);
+      const radial=new Vector3().crossVectors(axis,Math.abs(axis.y)>.9?new Vector3(1,0,0):up).normalize();
+      for(let bolt=0;bolt<8;bolt++){
+        const span=radial.clone().applyAxisAngle(axis,bolt*Math.PI/4);
+        const r=Math.min(.016,radius*.112);
+        place(nut,frame,at(.092).addScaledVector(span,1.26*radius),[r,.017,r],axis);
+      }
     }
   }
 
@@ -95,13 +115,29 @@ export function buildPlantExterior({ scene, box, steel, pbr, texture }) {
     const top = bottom + height;
     block(x, yardLevel + .16, z, diameter + .73, .32, diameter + .73, concrete);
     round(x, (yardLevel + bottom) / 2, z, radius * .83, skirtHeight, frame);
-    round(x, (bottom + top) / 2, z, radius, height, stainless);
+    place(shellGeometry,jacket,point([x,(bottom+top)/2,z]),[radius,height,radius]);
     for (const y of [bottom, top]) {
       place(dome, stainless, point([x, y, z]), [radius, radius * .44, radius]);
       round(x, y, z, radius + .025, .036, frame);
     }
     for (let y = bottom + .92; y < top - .25; y += 1.18) {
       round(x, y, z, radius + .009, .025, frame);
+    }
+    // Insulation jacket bands, vertical seams and flanged inspection ports.
+    for(let i=0;i<8;i++){
+      const a=(i+.5)*Math.PI/4;
+      round(x+(radius+.002)*Math.cos(a),bottom+height/2,z+(radius+.002)*Math.sin(a),.009,height,frame);
+    }
+    for(let y=bottom+.92;y<top-.25;y+=1.18){
+      for(const h of [-.022,.022])round(x,y+h,z,radius+.012,.012,stainless);
+    }
+    const face=x-radius, cy=bottom+height*.52;
+    const cap=(d,r,m)=>member([face-d,cy,z],[face-d-.035,cy,z],r,m,true);
+    member([face+.07,cy,z],[face-.19,cy,z],.188,stainless,true);
+    cap(.13,.24,frame);cap(.18,.237,stainless);cap(.207,.148,dark);
+    for(let k=0;k<12;k++){
+      const angle=k*Math.PI/6,py=cy+.204*Math.sin(angle),pz=z+.204*Math.cos(angle);
+      member([face-.12,py,pz],[face-.234,py,pz],.016,frame,true);
     }
     round(x, top + radius * .43 + .09, z, radius * .19, .21, stainless);
     round(x, top + radius * .43 + .20, z, radius * .24, .048, frame);
@@ -180,6 +216,19 @@ export function buildPlantExterior({ scene, box, steel, pbr, texture }) {
   pipe([[19.77, 1.26, -10.4], [20.55, 1.26, -10.4], [20.55, 2.8, -10.4], [20.55, 2.8, 2.75],
     [22.87, 2.8, 2.75]], .15);
 
+  // Instrument risers and cable tray behind the main header.
+  for (const x of [15.96,20.86,23.21]) {
+    for(let j=0;j<4;j++){
+      const px=x+j*.143,h=4.16+j*.207;
+      pipe([[px,-1.74,-9.36],[px,h,-9.36],[px,h,.72],[px,-1.74,.72]],.042,j===2?painted:stainless);
+      for(let z=-8.7;z<.6;z+=2.64)member([px,h,z],[px,h,z+.087],.067,frame,true);
+    }
+    for(let z=-8.25;z<.5;z+=3.4){
+      block(x-.12,1.67,z,.083,6.96,.083,frame);
+      for(let j=0;j<4;j++)block(x+.204,4.09+j*.207,z,.733,.048,.097,dark);
+    }
+  }
+
   // Far wall and equipment give the yard a real silhouette through the windows.
   block(30.1, yardLevel + 2.25, -5.15, 5.4, 4.5, 24, frame);
   block(30.0, yardLevel + 4.56, -5.15, 5.8, .20, 24.4, dark);
@@ -223,7 +272,7 @@ export function buildPlantExterior({ scene, box, steel, pbr, texture }) {
   block(gaugeX - .083, gaugeBottom + gaugeHeight / 2, gaugeZ, .018, gaugeHeight, .068, frame);
   for (let division = 0; division <= 10; division++) {
     block(gaugeX - .101, gaugeBottom + gaugeHeight * division / 10, gaugeZ + .061, .012, .018,
-      division % 5 === 0 ? .082 : .049, ice);
+      division % 5 === 0 ? .082 : .049, gaugeColor);
   }
   const fill = box(.022, 1, .047, gaugeX - .103, gaugeBottom, gaugeZ, gaugeColor, plant);
   round(gaugeX, tank.height + yardLevel + .91, gaugeZ, .072, .15, beaconColor);
@@ -249,6 +298,7 @@ export function buildPlantExterior({ scene, box, steel, pbr, texture }) {
       const mesh = new InstancedMesh(geometry, material, matrices.length);
       for (const [i, matrix] of matrices.entries()) mesh.setMatrixAt(i, matrix);
       mesh.computeBoundingSphere();
+      mesh.receiveShadow=true;
       plant.add(mesh);
     }
   }

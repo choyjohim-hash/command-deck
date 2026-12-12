@@ -1,3 +1,4 @@
+import { caseHardware } from "./close-detail.js";
 import { CylinderGeometry, ExtrudeGeometry, Mesh, MeshStandardMaterial, Shape } from "three";
 import { architecturalGlass } from "./architectural-materials.js";
 import { buildDrawer } from "./drawers.js";
@@ -18,6 +19,7 @@ export function buildExhibitCase({ box, parent, veneer, frame, base, fabric, lig
   box(1.56, 0.015, 0.96, 0, 1.13, 0, blackenedMetal, parent, 0.004);
   box(1.64, 0.086, 1.01, 0, 1.189, 0, frame, parent, 0.022);
   box(1.50, 0.045, 0.88, 0, 1.255, 0, fabric, parent, 0.016).receiveShadow = true;
+  caseHardware(parent);
   const bottom = 1.243;
   const top = 2.047;
   const width = 1.54;

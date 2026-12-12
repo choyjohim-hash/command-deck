@@ -1,3 +1,6 @@
+import { basinTrim } from "./close-detail.js";
+import { emitter } from "./luminaires.js";
+import { poolTrim,finish } from "./campus-detail.js";
 import { CatmullRomCurve3, DoubleSide, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, TubeGeometry, Vector3, Vector4 } from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
 import { buildTerraceLounger } from "./seating.js";
@@ -25,12 +28,16 @@ export const terraceObstacles = [basin, ...loungers, towelStand];
 export function buildPoolTerrace({ scene, box, lamp, pbr, interactables }) {
   const stone = pbr("concrete", { color: 0x9f9a89, roughnessRange: [0.71, 0.96], relief: 0.43, repeats: [3, 2] });
   const coping = pbr("concrete", { color: 0xd7cbb6, roughnessRange: [0.49, 0.76], relief: 0.26, repeats: [2, 2] });
-  const tile = new MeshStandardMaterial({ color: 0x286671, roughness: 0.35, emissive: 0x17637a, emissiveIntensity: 0.22 });
+  poolTrim(scene,basin,ladderX);
+  const tile=finish(3).clone();
+  tile.color.setHex(0x75abb3);
+  tile.emissive.setHex(0x08212a);
   const metal = new MeshStandardMaterial({ color: 0x364149, metalness: 0.48, roughness: 0.42 });
   const cloth = pbr("wool", { color: 0x877d69, roughness: 0.9, relief: 0.3, repeats: [2, 1] });
-  const light = new MeshBasicMaterial({ color: 0xffcf94, toneMapped: false });
+  const light = emitter(0xffbc76,4.8);
   const { x, z, width, depth } = basin;
   const { end, threshold, minZ, maxZ } = poolTerrace;
+  basinTrim(scene,x,z,width,depth);
   const left = x - width / 2;
   const right = x + width / 2;
   const near = z - depth / 2;
@@ -63,15 +70,11 @@ export function buildPoolTerrace({ scene, box, lamp, pbr, interactables }) {
       float caustic = pow(1. - smoothstep(.01, .50, abs(a + b)), 4.);
       float lampFalloff = exp(-.48 * abs(${far.toFixed(3)} - tileWorld.z));
       totalEmissiveRadiance += vec3(.052, .164, .192) * caustic * lampFalloff;
-    `).replace("#include <color_fragment>", `
-      #include <color_fragment>
+    `).replace("#include <map_fragment>", `
       vec3 tileAxes = abs(normalize(cross(dFdx(tileWorld), dFdy(tileWorld))));
       vec2 tileUV = tileAxes.y > .5 ? tileWorld.xz
         : vec2(tileAxes.x > .5 ? tileWorld.z : tileWorld.x, tileWorld.y);
-      vec2 grid = abs(fract(tileUV * 5. + .5) - .5);
-      vec2 aa = max(fwidth(tileUV * 5.), vec2(.001));
-      vec2 seams = smoothstep(vec2(.48) - aa, vec2(.48) + aa, grid);
-      diffuseColor.rgb *= 1. - .25 * max(seams.x, seams.y);
+      diffuseColor *= texture2D(map,tileUV / 1.65);
     `).replace("#include <opaque_fragment>", `
       if (cameraPosition.y < ${basin.waterY.toFixed(3)}) {
         float visibility = exp(-.29 * distance(tileWorld, cameraPosition));
@@ -237,7 +240,9 @@ export function buildPoolTerrace({ scene, box, lamp, pbr, interactables }) {
     towel.castShadow = towel.receiveShadow = true;
   }
   for (const bx of [-19.6, -11.8]) {
-    box(0.19, 0.83, 0.19, bx, 0.41, 8.64, metal, scene, 0.025);
+    box(.19,.655,.19,bx,.327,8.64,metal,scene,.016);
+    for(const y of [.657,.704,.751,.798]) box(.19,.012,.19,bx,y,8.64,metal,scene,.005);
+    box(.2,.036,.2,bx,.822,8.64,metal,scene,.012);
     box(0.16, 0.15, 0.16, bx, 0.73, 8.64, light, scene, 0.018);
     lamp(0xffc789, 16, bx, 0.82, 8.51, 4.8);
   }

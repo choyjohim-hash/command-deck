@@ -1,0 +1,37 @@
+.tour-chrome .visit {
+  pointer-events: auto; color: #b7f3e9; border-color: #52948f; background: #0e292ef5; margin-left: auto;
+}
+.tour-chrome .shift-chip { margin-left: 0; }
+.room-walking .visit, .pool-swimming .visit { display: none; }
+.deck-quick-links .tour-entry.deck-primary { background: #a7e7df; color: #09242a; }
+#campus {
+  width: min(680px,94vw); max-height: 92dvh; padding: 20px; border: 1px solid #48616b;
+  border-radius: 15px; background: #0b1922; color: #eef7fb; overscroll-behavior: contain;
+}
+#campus::backdrop { background: #02090ed9; }
+#campus :is(header,footer,nav) { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+#campus [hidden] { display: none; }
+#campus header { justify-content: space-between; }
+#campus small, #campus-credit { color: #9cd1ca; font: 12px/1.5 var(--mono); }
+#campus h2 { font-size: clamp(22px,4vw,32px); margin: 10px 0; line-height: 1.15; }
+#campus-copy { color: #c0d0db; font-size: 15px; margin-bottom: 12px; }
+#campus button {
+  color: #d3f5f0; background: #16313b; border: 1px solid #385c66; border-radius: 6px;
+  font: 600 14px/1.3 "Segoe UI", sans-serif; padding: 10px 14px; cursor: pointer;
+}
+#campus button:hover { border-color: #9ae4d9; }
+#campus button[aria-pressed=true], #campus-route button { background: #a7e7df; color: #09242a; }
+#campus-film { margin: 15px 0 6px; }
+#campus-film :is(button,iframe) {
+  display: flex; width: 100%; aspect-ratio: 16/9; border: 0; background-size: cover;
+  background-position: center; align-items: flex-end; color: #fff; padding: 0;
+}
+#campus-film button { padding: 18px; font-size: 18px; text-shadow: 0 1px 5px #000; }
+#campus footer { margin: 12px 0; font-size: 14px; }
+@media(max-width:760px) {
+  .deck-tour .tour-chrome { flex-wrap: wrap; }
+  .tour-chrome .tour-location { width: 100%; }
+  .tour-chrome :is(.visit,.shift-chip,.portfolio-return) { margin: 0; font-size: 11px; padding: 6px; }
+  .tour-chrome .portfolio-return { margin-left: auto; }
+  #campus { padding: 14px; }
+}

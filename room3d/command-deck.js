@@ -1,3 +1,7 @@
+import { panelFace } from "./instrument-finish.js";
+import { keyboard } from "./close-detail.js";
+import { emitter, linearLight } from "./luminaires.js";
+import { patchBay } from "./campus-detail.js";
 import { CatmullRomCurve3, CylinderGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, TubeGeometry, Vector3 } from "three";
 import { poolTerrace } from "./pool-terrace.js";
 import { buildBenchInstruments } from "./instrument-bench.js";
@@ -15,7 +19,7 @@ export function buildCommandDeck({ scene, box, texture, lamp, steel, black, pbr,
   const graphite = pbr("concrete", { color: 0x6a6860, roughness: 0.95, relief: 0.46, repeats: [0.65, 2.4] });
   const bronze = new MeshStandardMaterial({ color: 0x705437, metalness: 0.49, roughness: 0.59 });
   const timber = pbr("walnut", { color: 0x86725e, roughness: 0.76, relief: 0.40, repeats: [0.65, 2.4] });
-  const trim = new MeshBasicMaterial({ color: 0xe4e0d2, toneMapped: false });
+  const trim = emitter(0xffdcaa,4.8);
 
   for (let z = -8.54; z <= 8.6; z += 1.21) {
     if (Math.abs(z - poolTerrace.center) < 2.55 + 0.585) continue;
@@ -31,17 +35,19 @@ export function buildCommandDeck({ scene, box, texture, lamp, steel, black, pbr,
   for (const z of [-7.45, -3.6, 0.26, 4.12, 7.22]) {
     const downlight = new Mesh(new CylinderGeometry(0.086, 0.086, 0.022, 20), trim);
     downlight.position.set(-2.56, 4.75, z);
-    scene.add(downlight);
+    const bezel=new Mesh(new CylinderGeometry(.113,.109,.057,32),bronze);
+    bezel.position.set(-2.56,4.775,z);
+    scene.add(bezel,downlight);
   }
   for (const z of [-6.25, -1.7, 2.85, 6.7]) {
     box(0.29, 0.105, 3.61, 4.81, 4.61, z, black, scene, 0.018);
-    box(0.106, 0.018, 3.46, 4.81, 4.546, z, trim, scene, 0.008);
+    linearLight(scene,4.81,4.53,z,3.46,.106,true,0xffdfbd,4.4);
   }
   lamp(0xffc48b, 43, -6.81, 1.04, -6.9);
   lamp(0xffc48b, 40, -6.81, 1.08, 3.5);
-  lamp(0xf6e6d0, 34, 5.13, 1.54, 2.12);
-  lamp(0xf6e6d0, 30, 5.13, 1.54, -7.64);
-  lamp(0xdbe7f4, 27, -.65, 3.75, -1.4, 6);
+  lamp(0xffbc70, 10, 5.86, 1.62, 2.47);
+  lamp(0xffbf76, 12, 5.86, 1.62, -8.06);
+  lamp(0xffdfac, 19, -.65, 3.75, -1.4, 6);
   lamp(0xffe1bf, 25, diagnosticsIsland.x, 3.42, diagnosticsIsland.z - .08, 4.7);
 
   const title = texture(980, 170, (ctx, w, h) => {
@@ -103,6 +109,7 @@ function furnishCommandDeck({ scene, box, texture, steel, black, interactables }
   graphic(1.55, .19, calX, 1.31, calZ - .318, strip);
   solid(.76, .025, .45, calX + .54, 1.023, calZ + .045, rubber);
   solid(.43, .115, .22, calX + .49, 1.094, calZ - .025, powderCoat);
+  scene.add(panelFace("signal",.423,.085,calX+.49,1.094,calZ+.087));
   solid(.36, .038, .16, calX + .51, 1.165, calZ + .005, black);
   solid(.14, .006, .096, calX + .54, 1.187, calZ - .001, status, .004);
   solid(.50, .29, .46, calX - .46, .494, calZ + .035, black);
@@ -173,19 +180,21 @@ function furnishCommandDeck({ scene, box, texture, steel, black, interactables }
   const ioX = diagX + .53;
   const reportLamp = new MeshBasicMaterial({ color: 0x82ad98 });
   solid(1.09, .128, .45, ioX, 1.094, diagZ - .132, black, .020);
-  solid(1.04, .087, .025, ioX, 1.094, diagZ + .101, powderCoat, .004);
-  for (let index = 0; index < 8; index++) {
-    const portX = ioX - .37 + index * .092;
-    solid(.056, .036, .015, portX, 1.081, diagZ + .118, rubber, .002);
-    solid(.015, .008, .006, portX, 1.116, diagZ + .117, index < 4 ? reportLamp : rubber, 0);
-  }
-  const patchLead = new MeshStandardMaterial({ color: 0x526e88, roughness: .64 });
-  for (const offset of [-.21, -.08, .05]) {
-    const cable = new CatmullRomCurve3([
-      [offset, 1.081, .129], [offset, 1.052, .21], [offset + .09, 1.038, .32],
-      [offset + .31, 1.044, .37], [offset + .42, 1.067, .29],
-    ].map(([x, y, z]) => new Vector3(ioX + x, y, diagZ + z)));
-    scene.add(new Mesh(new TubeGeometry(cable, 14, .007, 7, false), patchLead));
+  scene.add(panelFace("switch",1.047,.119,ioX,1.094,diagZ+.108));
+  const port = n => ioX + (131+79*n-400)*1.047/796;
+  const patchLead = new MeshStandardMaterial({color:0x355578,roughness:.54});
+  for (const i of [0,1,2]) {
+    const a=port(i),b=port(7-i),depth=.47-.083*i;
+    for(const cx of [a,b]) {
+      solid(.043,.031,.062,cx,1.085,diagZ+.130,rubber,.004);
+      solid(.023,.023,.040,cx,1.085,diagZ+.173,patchLead,.005);
+      solid(.010,.006,.003,cx-.012,1.124,diagZ+.110,reportLamp,.001);
+    }
+    const cable=new CatmullRomCurve3([
+      [a,1.085,.19],[a+.024,1.060,depth-.05],[a+.102,1.039,depth],
+      [b-.102,1.039,depth],[b-.024,1.06,depth-.05],[b,1.085,.19],
+    ].map(([x,y,z])=>new Vector3(x,y,diagZ+z)));
+    scene.add(new Mesh(new TubeGeometry(cable,36,.006,10,false),patchLead));
   }
   const benchLabel = texture(620, 92, (ctx, w, h) => {
     ctx.fillStyle = "#232f35";
@@ -223,30 +232,21 @@ function furnishCommandDeck({ scene, box, texture, steel, black, interactables }
   solid(1.18, 2.68, 0.82, rackX, 1.39, rackZ, black, 0.025);
   box(1.10, 0.13, 0.85, rackX, 0.09, rackZ, powderCoat, scene, 0.011);
   box(1.05, 2.43, 0.045, rackX, 1.40, rackZ + 0.43, powderCoat, scene, 0.015);
-  const rackFace = texture(640, 1340, (c, w, h) => {
-    c.fillStyle = "#181d1d";
-    c.fillRect(0, 0, w, h);
-    c.fillStyle = "#c6c7bd";
-    c.font = "36px monospace";
-    c.fillText("CONTROL NETWORK", 52, 69);
-    for (let row = 0; row < 12; row += 1) {
-      const y = 118 + row * 94;
-      c.fillStyle = row < 7 ? "#313939" : "#272e2e";
-      c.fillRect(19, y, w - 38, 84);
-      c.fillStyle = "#101617";
-      for (let slot = 0; slot < 14; slot += 1) c.fillRect(54 + slot * 34, y + 28, 24, 29);
-      if (row < 7) {
-        c.fillStyle = "#94bc9f";
-        c.fillRect(548, y + 33, 9, 7);
-        c.fillRect(567, y + 33, 9, 7);
-      }
-    }
+  patchBay(scene,rackX,rackZ+.454);
+  const title=texture(640,76,(c,w,h)=>{
+    c.fillStyle="#16191a"; c.fillRect(0,0,w,h);
+    c.fillStyle="#dddbd2"; c.font="30px monospace";
+    c.fillText("CONTROL NETWORK",28,48);
   });
-  graphic(0.95, 2.31, rackX, 1.41, rackZ + 0.454, rackFace);
+  graphic(.95,.115,rackX,2.50,rackZ+.455,title);
+  for(let i=0;i<12;i++) {
+    const y=2.565-(160+i*94)*2.31/1340;
+    scene.add(panelFace(i<7?"switch":"cooling",.95,.15,rackX,y,rackZ+.468));
+  }
   box(0.037, 0.31, 0.07, rackX + 0.545, 1.43, rackZ + 0.46, steel, scene, 0.012);
 
   const { x, z, width, depth } = shiftConsole;
-  solid(width, .11, depth, x, 1.02, z, powderCoat, .025);
+  solid(width, .11, depth, x, 1.02, z, steel, .025);
   solid(width - .12, .75, .19, x, .61, z - .35, black);
   for (const side of [-1, 1]) {
     solid(.35, .83, .81, x + side * .89, .47, z - .04, powderCoat);
@@ -262,12 +262,7 @@ function furnishCommandDeck({ scene, box, texture, steel, black, interactables }
   alarmDisplay.userData.station = { id: "process-overview", title: "Shift alarm summary", w: 1.24, h: .53 };
   alarmDisplay.userData.frame = alarmBezel.material;
   const key = box(.46, .028, .22, x + .18, 1.088, z + .22, rubber, scene, .011);
-  for (let row = 0; row < 4; row++) {
-    for (let col = 0; col < 13; col++) {
-      box(.026, .011, .031, key.position.x + (col - 6) * .032, 1.106,
-        key.position.z + (row - 1.5) * .044, powderCoat, scene);
-    }
-  }
+  keyboard(scene,texture,key.position.x,1.102,key.position.z);
   box(.20, .24, .125, x - .72, 1.189, z - .02, black, scene, .013);
   box(.11, .037, .019, x - .72, 1.25, z + .05, status, scene, .005);
   box(.034, .31, .034, x - .76, 1.34, z - .05, rubber, scene, .006);
@@ -332,7 +327,7 @@ function drawDiagnostics(c, w, h, state) {
     c.setLineDash(dash);
     c.beginPath();
     for (const [index, sample] of samples.entries()) {
-      const x = plot.left + (plot.right - plot.left) * index / (samples.length - 1);
+      const x = plot.left + (plot.right - plot.left) * (151 - samples.length + index) / 150;
       const y = plot.bottom - (plot.bottom - plot.top) * sample[key] / 100;
       if (index === 0) c.moveTo(x, y);
       else c.lineTo(x, y);
@@ -378,8 +373,15 @@ function drawOverview(c, w, h, state) {
   c.strokeRect(24, 22, w - 48, h - 44);
   c.strokeStyle = "#83a69b";
   c.lineWidth = 3;
-  const vessels = [[82, "FEED"], [345, "BUFFER"], [608, "RETURN"]];
+  const vessels = [[82, "FEED"], [345, "T-101"], [608, "OUTLET"]];
   for (const [i, [x, label]] of vessels.entries()) {
+    if (i !== 1) {
+      const flow = i === 0 ? state.inlet : state.outlet;
+      c.fillStyle = "#b3ece5";
+      c.font = "22px monospace";
+      c.fillText((flow ?? 5).toFixed(2), x + 20, 193);
+      c.fillText("L/s", x + 20, 222);
+    }
     if (i === 1) {
       const fill = 95 * state.level / 100;
       c.fillStyle = "#477f77";

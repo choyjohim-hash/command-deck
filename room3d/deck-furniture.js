@@ -1,8 +1,10 @@
+import { emitter } from "./luminaires.js";
 import {
   CatmullRomCurve3, CylinderGeometry, ExtrudeGeometry, Group, Mesh,
   MeshBasicMaterial, MeshStandardMaterial, Shape, TubeGeometry, Vector3
 } from "three";
 import { installFurniture } from "./furniture-assets.js";
+import { consoleHardware } from "./campus-detail.js";
 import { buildDrawer } from "./drawers.js";
 
 export const chairFootprints = [0.12, -3.65, -6.65].map((z) => ({ x: 4.13, z, width: 0.87, depth: 0.94 }));
@@ -24,7 +26,7 @@ export function buildOperatorDesk({ scene, box, texture, desk, steel, rib, rubbe
   section.closePath();
   const workSurface = steel.clone();
   workSurface.color.setHex(0x8e8981);
-  workSurface.roughness = 0.38;
+  workSurface.roughness = 0.31;
   const topMesh = new Mesh(new ExtrudeGeometry(section, {
     depth: desk.depth - 0.02, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 3,
     curveSegments: 14
@@ -45,6 +47,10 @@ export function buildOperatorDesk({ scene, box, texture, desk, steel, rib, rubbe
   const inset = new MeshStandardMaterial({ color: 0x9ba4a9, map: slat, bumpMap: slat, bumpScale: 0.009, roughness: 0.73 });
   box(desk.depth - 0.24, 0.09, 0.58, 0, 0.909, -0.45, rib, console, 0.019);
   for (const offset of [-4.9, -2.2, 0.58, 3.3, 4.95]) {
+    // Recessed plinth and continuous load-bearing top rail.
+    box(.615,.15,.815,offset,.075,-.20,rubber,console,.013);
+    box(.648,.019,.842,offset,.128,-.20,steel,console,.004);
+    box(.615,.105,.83,offset,.929,-.20,rib,console,.008);
     if (offset === 4.95 || offset === 0.58) {
       for (const x of [-0.315, 0.315]) box(0.059, 0.74, 0.91, offset + x, 0.51, -0.20, rib, console, 0.015).castShadow = true;
       for (const y of [0.164, 0.845]) box(0.63, 0.061, 0.90, offset, y, -0.20, rib, console, 0.015);
@@ -66,15 +72,15 @@ export function buildOperatorDesk({ scene, box, texture, desk, steel, rib, rubbe
     box(0.338, 0.019, 0.027, offset, 0.725, 0.36, steel, console, 0.009);
     box(0.58, 0.056, 0.66, offset, 0.126, -0.20, steel, console, 0.014);
   }
-  for (const [offset, count] of [[-4.35, 6], [-2.63, 7], [-0.88, 6], [0.83, 6]]) {
+  const banks = [[-4.35, 6], [-2.63, 7], [-0.88, 6], [0.83, 6]];
+  consoleHardware(console,banks);
+  for (const [offset] of banks) {
     box(0.79, 0.036, 0.45, offset, 1.082, 0.28, rubber, console, 0.015);
     box(0.73, 0.022, 0.084, offset, 1.11, 0.472, wristRest, console, 0.010);
-    for (let i = 0; i < count; i += 1) {
-      const key = new Mesh(new CylinderGeometry(0.027, 0.033, 0.029, 12), i % 3 ? steel : laminate);
-      key.position.set(offset + (i % 4 - 1.5) * 0.145, 1.113, 0.24 + Math.floor(i / 4) * 0.13);
-      console.add(key);
-    }
   }
+  // Continuous nosing protects the edge of the machined worktop.
+  box(11.12,.049,.04,0,1.016,.814,rubber,console,.016);
+  box(11.11,.009,.008,0,1.03,.835,steel,console,.004);
   for (const offset of [-5.23, 5.43]) installTaskLamp(console, box, offset);
   installFurniture({
     scene, file: "operator-chair", redraw,
@@ -88,14 +94,14 @@ export function buildOperatorDesk({ scene, box, texture, desk, steel, rib, rubbe
 
 function installTaskLamp(parent, box, x) {
   const brass = new MeshStandardMaterial({ color: 0xa67641, metalness: 0.68, roughness: 0.37 });
-  const light = new MeshBasicMaterial({ color: 0xffd6a8, toneMapped: false });
+  const light = emitter(0xffc78d,6);
   const base = new Mesh(new CylinderGeometry(0.13, 0.14, 0.032, 20), brass);
   base.position.set(x, 1.088, -0.63);
   parent.add(base);
   box(0.028, 0.57, 0.028, x, 1.39, -0.63, brass, parent, 0.01);
   box(0.029, 0.029, 0.25, x, 1.67, -0.51, brass, parent, 0.012);
   box(0.57, 0.063, 0.075, x - 0.16, 1.67, -0.39, brass, parent, 0.024);
-  box(0.53, 0.009, 0.055, x - 0.16, 1.634, -0.39, light, parent, 0.004);
+  box(0.53, 0.016, 0.061, x - 0.16, 1.633, -0.39, light, parent, 0.006);
 }
 
 export function buildPlantModel({ scene, box, location, steel, rib, black }) {

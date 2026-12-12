@@ -1,3 +1,6 @@
+import { loungeObjects } from "./close-detail.js";
+import { linearLight, emitter } from "./luminaires.js";
+import { monitors } from "./campus-detail.js";
 import {
   BoxGeometry, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
   PlaneGeometry, TorusGeometry
@@ -33,7 +36,7 @@ export function buildListeningRoom({ scene, box, lamp, texture, photograph, pbr,
   const rug = textile(0x755479, [15, 11]);
   const brass = new MeshStandardMaterial({ color: 0xb98c69, roughness: 0.39, metalness: 0.48 });
   const platinum = new MeshStandardMaterial({ color: 0xf1ebea, roughness: 0.22, metalness: 0.87 });
-  const softGlow = new MeshBasicMaterial({ color: 0xa98cbb, toneMapped: false });
+  const softGlow = emitter(0xd6b2e3,1.85);
   const warmGlow = new MeshBasicMaterial({ color: 0xffca92, toneMapped: false });
   const wood = pbr("walnut", { color: 0xa49280, roughness: 0.77, relief: 0.48 });
   const floorWood = pbr("walnut", {
@@ -101,7 +104,11 @@ export function buildListeningRoom({ scene, box, lamp, texture, photograph, pbr,
     scene.add(group);
     return group;
   };
-  label(faceRoom(0, 4.05, 18.14), "THE LISTENING ROOM", 4.15, 0.35, 0, 0, 0);
+  function printFinish(map) {
+    return new MeshStandardMaterial({map,roughness:.68,metalness:0,emissiveMap:map,
+      emissive:0xffffff,emissiveIntensity:.13});
+  }
+  label(faceRoom(0, 4.31, 18.14), "THE LISTENING ROOM", 3.6, 0.29, 0, 0, 0);
   const exit = new Group();
   exit.position.set(0, 3.71, 9.46);
   scene.add(exit);
@@ -117,18 +124,20 @@ export function buildListeningRoom({ scene, box, lamp, texture, photograph, pbr,
     box(1.95, 2.47, 0.095, 0, 0, 0.02, wood, frame, 0.025);
     box(1.82, 2.34, 0.035, 0, 0, 0.082, charcoal, frame);
     const print = new Mesh(new PlaneGeometry(imageWidth, imageHeight),
-      new MeshBasicMaterial({ map: photograph(photo), toneMapped: false }));
+      printFinish(photograph(photo)));
     print.position.set(0, 0.119, 0.106);
     frame.add(print);
     label(frame, name, 1.57, 0.29, 0, -0.86, 0.11);
-    box(1.34, 0.042, 0.1, 0, 1.28, 0.12, warmGlow, frame);
+    for(const dx of [-.51,.51]) box(.022,.023,.32,dx,1.32,.16,charcoal,frame,.005);
+    linearLight(frame,0,1.28,.32,1.32,.083,false,0xffd3a7,4.3);
+    installAreaLight(scene,[x,3.90,17.77],[x,2.76,18.08],[1.33,.09],0xffdfbf,8);
   }
 
   function galleryPrint(frame, map, aspect, height) {
     const width = height * aspect;
     box(width + 0.13, height + 0.13, 0.072, 0, 0, 0.035, wood, frame, 0.017);
     box(width + 0.042, height + 0.042, 0.02, 0, 0, 0.076, charcoal, frame, 0.006);
-    const print = new Mesh(new PlaneGeometry(width, height), new MeshBasicMaterial({ map, toneMapped: false }));
+    const print = new Mesh(new PlaneGeometry(width, height), printFinish(map));
     print.position.z = 0.089;
     frame.add(print);
   }
@@ -137,7 +146,7 @@ export function buildListeningRoom({ scene, box, lamp, texture, photograph, pbr,
     { x: 4.09, file: "iu-love-poem.webp", aspect: 800 / 1066, title: "LOVE POEM · SEOUL" },
     { x: -4.09, file: "bruno-houston.webp", aspect: 1678 / 1991, title: "BRUNO MARS · HOUSTON" }
   ]) {
-    const poster = faceRoom(x, 2.73, 18.13);
+    const poster = faceRoom(x, 2.91, 18.13);
     galleryPrint(poster, photograph(file), aspect, 1.58);
     label(poster, title, 1.52, 0.15, 0, -0.93, 0.085, "#f7d6ab");
   }
@@ -187,10 +196,7 @@ export function buildListeningRoom({ scene, box, lamp, texture, photograph, pbr,
     }
     box(.57, .034, .038, tableX, .115, z, brass, scene, .007);
   }
-  const sleeve = box(.26, .012, .26, tableX - .07, .46, tableZ - .35, lacquer, scene, .004);
-  sleeve.rotation.y = -.16;
-  box(.25, .011, .25, tableX - .04, .47, tableZ - .37, violet, scene, .004).rotation.y = .18;
-  box(.22, .025, .18, tableX + .02, .461, tableZ + .24, linen, scene, .005).rotation.y = -.12;
+  loungeObjects(scene,tableX,tableZ);
 
   const caseBase = faceRoom(0, 0.93, casework.z);
   const lid = new Group();
@@ -215,6 +221,7 @@ export function buildListeningRoom({ scene, box, lamp, texture, photograph, pbr,
     buildDrawer({ box, parent: consoleFace, drawers, interactables, x, y: -0.686, z: 0.413,
       width: 1.21, height: 0.44, depth: 0.66, front: wood, handle: brass, title, contents });
   }
+  monitors(consoleFace);
   buildAudioHousing({ box, parent: consoleFace, metal: brass, dark: lacquer, inner: charcoal });
   label(consoleFace, "SOUNDTRACK", 1.38, 0.14, 0, 0.143, 0.195);
   for (const [index, [action, title]] of [["previous", "PREV"], ["toggle", "PLAY / PAUSE"], ["next", "NEXT"], ["load", "LOAD"]].entries()) {

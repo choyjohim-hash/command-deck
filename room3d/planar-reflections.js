@@ -1,4 +1,4 @@
-import { PlaneGeometry } from "three";
+import { LinearMipmapLinearFilter, Matrix4, PlaneGeometry } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { Reflector } from "three/addons/objects/Reflector.js";
 import { listeningRoom } from "./listening-room.js";
@@ -38,15 +38,18 @@ const reflectionShader = {
       float lounge = step(${listeningRoom.threshold.toFixed(2)}, surfacePosition.z);
       float gallery = step(${trophyRoom.threshold.toFixed(2)}, surfacePosition.x);
       float lobby = step(surfacePosition.z, ${reception.threshold.toFixed(2)});
-      float spread = windowPane ? 0.0017 : mix(0.008, 0.015, max(lounge, gallery));
-      vec2 tap = vec2(spread * pixelAspect, spread);
-      vec3 reflected = texture2D(tDiffuse, uv).rgb * 0.36;
-      reflected += texture2D(tDiffuse, uv + tap * vec2(0.38, 1.0)).rgb * 0.16;
-      reflected += texture2D(tDiffuse, uv + tap * vec2(-0.82, -0.47)).rgb * 0.16;
-      reflected += texture2D(tDiffuse, uv + tap * vec2(-0.43, 0.71)).rgb * 0.16;
-      reflected += texture2D(tDiffuse, uv + tap * vec2(0.87, -0.59)).rgb * 0.16;
+      // Prefilter the reflection once per capture. Stretch floor highlights
+      // along the view direction without repeating distinct ghost images.
+      float wear = sin(surfacePosition.x*4.7+surfacePosition.z*.69)
+                 * sin(surfacePosition.z*3.21-surfacePosition.x*.27);
+      float lod = windowPane ? .38 : 1.38+.52*max(lounge,gallery)+.19*wear+.62*facing;
+      vec2 slope = normalize(uv-vec2(.5,1.28));
+      vec2 tap = slope*vec2(pixelAspect,1.)*(windowPane?.00065:.0065);
+      vec3 reflected = textureLod(tDiffuse,uv,lod).rgb*.5
+                     + textureLod(tDiffuse,uv+tap,lod).rgb*.25
+                     + textureLod(tDiffuse,uv-tap,lod).rgb*.25;
       float strength = windowPane ? min(fresnel * 1.3, 0.42)
-        : mix(mix(0.69, 0.40, max(lounge, gallery)), 0.55, lobby) * (0.009 + 0.24 * fresnel);
+        : mix(mix(0.69, 0.40, max(lounge, gallery)), 0.55, lobby) * (0.043 + 0.32 * fresnel);
       gl_FragColor = vec4(reflected, strength);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -58,6 +61,7 @@ export function makePlanarReflections(scene, camera) {
   // The interior floors share a reflection plane, with rugs occluding it.
   const receivers = [
     new PlaneGeometry(15.56, 18.21),
+    new PlaneGeometry(7.44,8.69).translate(3.64,13.67,0),
     new PlaneGeometry(11.70, 9.02).translate(0, -13.66, 0),
     new PlaneGeometry(8.87, 9.21).translate(trophyRoom.threshold + 4.45, -trophyRoom.center, 0),
     new PlaneGeometry(reception.halfWidth * 2 - 0.16, reception.threshold - reception.end - 0.12)
@@ -78,13 +82,28 @@ export function makePlanarReflections(scene, camera) {
 
   const surfaces = [floor, window];
   for (const [i, surface] of surfaces.entries()) {
+    const reflection = surface.getRenderTarget().texture;
+    reflection.generateMipmaps = true;
+    reflection.minFilter = LinearMipmapLinearFilter;
     surface.material.transparent = true;
     surface.material.depthWrite = false;
     surface.renderOrder = i + 1;
     const other = surfaces[1 - i];
     const capture = surface.onBeforeRender;
+    const lastView = new Matrix4();
+    let expires = 0;
+    surface.userData.invalidate = () => { expires = 0; };
     surface.onBeforeRender = function (renderer, world, viewpoint) {
       if (viewpoint !== camera) return;
+      const now=performance.now();
+      // At rest the reflected displays change more slowly than the main displays.
+      if (now < expires && lastView.equals(camera.matrixWorld)) return;
+      // A projective floor can reuse a recent capture during small camera moves.
+      if (typeof CINEMA !== 'undefined' && CINEMA && i===0 && now < expires-902 &&
+          lastView.elements[8]*camera.matrixWorld.elements[8]+lastView.elements[9]*camera.matrixWorld.elements[9]+
+          lastView.elements[10]*camera.matrixWorld.elements[10]>.995) return;
+      lastView.copy(camera.matrixWorld);
+      expires = now + 1000;
       const otherVisible = other.visible;
       other.visible = false;
       try {
@@ -101,13 +120,15 @@ export function makePlanarReflections(scene, camera) {
     resize(width, height) {
       for (const [i, surface] of surfaces.entries()) {
         const scale = Math.min(i ? 0.65 : 0.45, (i ? 832 : 576) / Math.max(width, height));
+        surface.userData.invalidate();
         surface.getRenderTarget().setSize(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
         surface.material.uniforms.pixelAspect.value = height / Math.max(1, width);
       }
     },
-    update(enabled) {
+    update(enabled, room, moving=false) {
+      if(!enabled)for(const surface of surfaces)surface.userData.invalidate();
       floor.visible = enabled;
-      window.visible = enabled && camera.position.x < plantWindow.x;
+      window.visible = enabled && !moving && room === "deck" && camera.position.x < plantWindow.x;
     },
     dispose() {
       for (const surface of surfaces) {

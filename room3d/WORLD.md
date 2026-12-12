@@ -1,0 +1,8 @@
+# Walkable command deck
+Run python serve-room.py --no-browser --port 8721 in joel-portfolio and visit /deck-world/. Rebuild from the repo root with the room3d npm dependencies installed using `room3d/node_modules/.bin/esbuild.cmd room3d/world.js --bundle --minify --format=esm --outfile=dist/deck-world/world.js`.
+
+This is a new 3D interpretation of the deck reference, with a constructed rear wall and aisle. The distant plant is an image behind the 3D pipework. The original tour and /splat-lab/ are separate. Camera distances and instrument layout are illustrative.
+
+The built-in image generation tool produced the wall finish in dist/deck-world/wall.webp. Final prompt follows.
+
+Ultra detailed super wide 2:1 real architectural photographic elevation, viewed precisely perpendicular to ONE flat wall, camera optically centred and absolutely rectilinear. This image is a high-resolution wall finish texture for a luxury industrial control room. Edge to edge, floor to ceiling, the full frame shows ONLY the single vertical wall, no ceiling or floor or side walls. Beautiful tactile smoked walnut vertical narrow wooden acoustic slats covering left third, graphite grey microcement stone panels with thin black vertical seams across right two thirds. Cinematic amber pools of real hidden downlight grazing down the wall at intervals, revealing grain, pinholes and exquisite texture; a thin dark brushed bronze skirting along bottom edge. Deep charcoal shadows and rich honey highlights. No text, no signage or doors, no windows or furniture, no people. Professional full-frame interior design photography, tack sharp.

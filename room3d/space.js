@@ -1,8 +1,9 @@
+import { linearLight } from "./luminaires.js";
 import {
   BoxGeometry, CanvasTexture, Color, CylinderGeometry, Fog, Group,
   HemisphereLight, Mesh,
   MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, PointLight,
-  Scene, SRGBColorSpace, TextureLoader
+  Scene, RepeatWrapping, SRGBColorSpace, TextureLoader
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import gunmetalImage from "./materials/gunmetal.webp";
@@ -13,11 +14,13 @@ import { buildListeningRoom, listeningRoom } from "./listening-room.js";
 import { buildSharedDoor } from "./shared-door.js";
 import { buildTrophyRoom, trophyRoom } from "./trophy-room.js";
 import { buildPoolTerrace, poolTerrace } from "./pool-terrace.js";
+import { loadInstruments } from "./instrument-finish.js";
 import { shiftSeat, buildCommandDeck, deckFurniture } from "./command-deck.js";
 import { buildOperatorDesk, buildPlantModel, chairFootprints } from "./deck-furniture.js";
-import { architecturalGlass, makeMaterialLibrary, monitorGlass } from "./architectural-materials.js";
+import { dressPanel, architecturalGlass, makeMaterialLibrary, monitorGlass } from "./architectural-materials.js";
 import { installAreaLight, installShadowLight } from "./architectural-lighting.js";
 import { buildPlantExterior } from "./plant-exterior.js";
+import { buildLab } from "./research-lab.js";
 import { buildPlantWalk, plantWalk } from "./plant-walk.js";
 import { buildReception, reception } from "./reception.js";
 import { buildWorkshopEntrance, workshopEntrance } from "./workshop-entrance.js";
@@ -38,7 +41,7 @@ const stations = [
   { id: "ai-work", title: "AI Workflow", subtitle: "ENGINEERING WITH AGENTS", kind: "workflow", z: -4.54 },
   { id: "experiments", title: "Projects", subtitle: "STEWARD & TWO-TANK RESILIENCE", kind: "projects", z: -3.07 },
   { id: "work", title: "EchoFlow", subtitle: "ACOUSTIC FLOW MONITORING", kind: "wave", z: -1.60 },
-  { id: "telemetry", title: "Process Monitor", subtitle: "ILLUSTRATIVE TELEMETRY", kind: "trend", z: 1.04, w: 1.81, h: 0.78 }
+  { id: "telemetry", title: "Process Monitor", subtitle: "T-101 / LIVE SIMULATION", kind: "trend", z: 1.04, w: 1.81, h: 0.78 }
 ].map((station) => ({ x: 5.89, y: 1.53, w: 1.29, h: 0.73, angle: -0.34, yaw: -Math.PI / 2, ...station }));
 
 function texture(width, height, draw) {
@@ -144,8 +147,8 @@ function liveMonitor(texture, state) {
   c.fillStyle = tint;
   c.font = "23px monospace";
   c.fillText(state.label.toUpperCase(), 37, 161, width - 74);
-  const x = (index) => 49 + index / (state.history.length - 1) * (width - 98);
-  const y = (value) => 366 - (value - 15) / 80 * 166;
+  const x = (index) => 49 + (151 - state.history.length + index) / 150 * (width - 98);
+  const y = (value) => 366 - value / 100 * 166;
   c.lineWidth = 2;
   for (const value of [30, 50, 75]) {
     c.strokeStyle = value === 50 ? "#416175" : "#957251";
@@ -185,23 +188,37 @@ export function createRoom(onMaterialLoad) {
     map.anisotropy = 8;
     return map;
   };
+  loadInstruments(photograph);
   const gunmetal = photograph(gunmetalImage);
   const coated = photograph(coatedSteelImage);
   const brushed = photograph(stainlessImage);
   const pbr = makeMaterialLibrary(onMaterialLoad);
   const material = (color, map, roughness, metalness, bumpScale) =>
-    new MeshStandardMaterial({ color, map, bumpMap: map, bumpScale, roughness, metalness });
+    new MeshStandardMaterial({ color, map, bumpMap: map, bumpScale, roughness, metalness,
+      userData: {swatch:map.userData.swatch} });
+  for(const [map,size] of [[gunmetal,.79],[coated,1.25],[brushed,.54]]){
+    map.wrapS=map.wrapT=RepeatWrapping;
+    map.userData.swatch=size;
+  }
   const shell = material(0xc0c6cf, gunmetal, 0.77, 0.22, 0.006);
   const panels = material(0xd6d8df, coated, 0.68, 0.14, 0.007);
   const rib = material(0x7b8595, gunmetal, 0.57, 0.39, 0.014);
   const steel = material(0xd7dce3, brushed, 0.38, 0.76, 0.004);
   const rubber = material(0x545a63, coated, 0.95, 0.08, 0.009);
   const cyan = new MeshBasicMaterial({ color: 0x79c4d5 });
-  const gold = new MeshBasicMaterial({ color: 0xe3ad70 });
+  const gold = new MeshStandardMaterial({color:0xad7a43,metalness:.69,roughness:.32});
   const black = material(0x555a67, gunmetal, 0.79, 0.17, 0.008);
   const box = (w, h, d, x, y, z, surface, parent = scene, edge = 0) => {
-    const geometry = edge ? new RoundedBoxGeometry(w, h, d, 2, edge) : new BoxGeometry(w, h, d);
+    // Leave thin laminates, hit volumes, floors and screens exactly planar.
+    const min = Math.min(w,h,d), max = Math.max(w,h,d);
+    const fillet = !edge && min>.018 && max>.14 && max<3.7 &&
+      surface.isMeshStandardMaterial && !surface.transparent && surface.visible;
+    const geometry = edge || fillet
+      ? new RoundedBoxGeometry(w,h,d,edge?2:1,edge||Math.min(.004,min*.12))
+      : new BoxGeometry(w,h,d);
+    dressPanel(geometry,surface,w,h,d,x,y,z);
     const mesh = new Mesh(geometry, surface);
+    if(surface.isMeshStandardMaterial && !surface.transparent)mesh.receiveShadow = true;
     mesh.position.set(x, y, z);
     parent.add(mesh);
     return mesh;
@@ -271,16 +288,16 @@ export function createRoom(onMaterialLoad) {
     light.position.set(x, y, z);
     scene.add(light);
   };
-  scene.add(new HemisphereLight(0xd2dce1, 0x858179, 0.40));
+  scene.add(new HemisphereLight(0xd2dce1, 0x937451, 0.29));
   lamp(0x9bc4e5, 13, 6.9, 2.9, -3.6, 8);
-  lamp(0x81bec2, 2.3, 5.29, 1.63, 0.4, 2.6);
+  lamp(0x6cdde4, 5.2, 5.24, 1.73, -3.31, 3.95);
   installShadowLight(scene, {
-    color: 0xffead8, intensity: 103, origin: [2.7, 4.52, 1.5], aim: [5.0, 0, -1.85],
+    color: 0xffc68e, intensity: 109, origin: [2.7, 4.52, 1.5], aim: [5.0, 0, -1.85],
     angle: Math.PI / 3.3, distance: 12, mapSize: 2048
   });
   const floorMaterial = pbr("concrete", {
-    color: 0xbec9ce, relief: 0.23, repeats: [3.7, 4.4], roughnessRange: [0.48, 0.78],
-    clearcoat: 0.15, clearcoatRoughness: 0.41, specularIntensity: 0.76
+    color: 0x99a6ae, relief: 0.18, repeats: [3.7, 4.4], roughnessRange: [0.32, 0.55],
+    clearcoat: 0.22, clearcoatRoughness: 0.33, specularIntensity: 0.76
   });
   const floor = new Mesh(new PlaneGeometry(15.8, 18.65), floorMaterial);
   floor.rotation.x = -Math.PI / 2;
@@ -348,10 +365,19 @@ export function createRoom(onMaterialLoad) {
   }
   const { y: windowY, z: windowZ } = plantWindow;
   const { plant: plantScene, updatePlant } = buildPlantExterior({ scene, box, steel, pbr, texture });
-  buildPlantWalk({ plant: plantScene, box, steel, texture });
+  const updateWalk = buildPlantWalk({ plant: plantScene, box, steel, texture, interactables });
   for (const height of [1.01, 4.27]) box(0.24, 0.16, 11.56, 7.17, height, windowZ, black);
   for (const z of [-8.79, -6.51, -4.25, -1.97, 0.31, 2.58]) box(0.18, 3.33, 0.095, 7.2, windowY, z, black);
   box(0.44, 0.085, 11.54, 7.13, 0.943, windowZ, steel);
+  const slat = pbr("walnut",{ color:0x95653f, relief:.18,repeats:[.38,2],roughnessRange:[.31,.59] });
+  for(let i=0;i<23;i++){
+    const x=3.18+i*.162;
+    box(.113,4.57,.103,x,2.36,-8.955,slat,scene,.006);
+  }
+  installAreaLight(scene,[5.03,4.32,-8.53],[5.03,2.8,-8.98],[3.61,.14],0xffb35f,24);
+  box(3.83,.12,.47,5,4.48,-8.75,rib);
+  linearLight(scene,5,4.39,-8.587,3.65,.098,false,0xffb468,4);
+  installAreaLight(scene,[6.94,2.77,-3.3],[2,1.2,-3.3],[10.8,2.46],0x9ad2ff,1.18);
   const roomOptions = { scene, box, lamp, texture, pbr, photograph, interactables, drawers, redraw: onMaterialLoad };
   function collectRoom(group, build) {
     const existing = new Set(scene.children);
@@ -360,6 +386,7 @@ export function createRoom(onMaterialLoad) {
     return result;
   }
   collectRoom(receptionScene, buildReception);
+  collectRoom(receptionScene, options => buildLab({ ...options, steel, black }));
   const entranceScene = new Group();
   collectRoom(entranceScene, buildWorkshopEntrance);
   const annexes = { lounge: new Group(), trophy: new Group(), pool: new Group() };
@@ -384,8 +411,7 @@ export function createRoom(onMaterialLoad) {
     [poolTerrace.threshold - 0.183, poolTerrace.center, -Math.PI / 2, "COMMAND DECK"],
     [reception.center, reception.threshold + 0.183, 0, "RECEPTION"]
   ]) {
-    const sign = new Mesh(new PlaneGeometry(2.72, 0.37), new MeshBasicMaterial({
-      map: texture(730, 112, (ctx, w, h) => {
+    const face = texture(730,112,(ctx,w,h)=>{
         ctx.fillStyle = "#15252d";
         ctx.fillRect(0, 0, w, h);
         ctx.fillStyle = "#f0d5a4";
@@ -393,9 +419,11 @@ export function createRoom(onMaterialLoad) {
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(label, w / 2, h / 2);
-      }),
-      toneMapped: false
+    });
+    const sign = new Mesh(new PlaneGeometry(2.72,.37), new MeshStandardMaterial({
+      map:face,emissiveMap:face,emissive:0xfff2db,emissiveIntensity:.65,roughness:.34,metalness:.15
     }));
+    box(2.765,.415,.036,0,0,-.022,steel,sign,.008);
     sign.position.set(x, 3.76, z);
     sign.rotation.y = angle;
     scene.add(sign);
@@ -404,6 +432,8 @@ export function createRoom(onMaterialLoad) {
   const entranceGlass = architecturalGlass({ roughness: .12 });
   entranceGlass.opacity = .085;
   const doors = {
+    lab: buildSharedDoor({ ...doorSpecs, scene: receptionScene, id: "lab", x: -.19, z: -12.15,
+      widthScale: .60, angle: Math.PI / 2, glass: entranceGlass }),
     reception: buildSharedDoor({ ...doorSpecs, id: "reception", x: reception.center, z: reception.threshold }),
     outside: buildSharedDoor({ ...doorSpecs, id: "outside", x: workshopEntrance.center, z: workshopEntrance.threshold, glass: entranceGlass }),
     lounge: buildSharedDoor({ ...doorSpecs, id: "lounge", z: listeningRoom.threshold }),
@@ -412,7 +442,7 @@ export function createRoom(onMaterialLoad) {
     pool: buildSharedDoor({ ...doorSpecs, id: "pool", x: poolTerrace.threshold, z: poolTerrace.center, angle: Math.PI / 2 })
   };
 
-  const diffuser = new MeshBasicMaterial({ color: 0xe6cfb6, toneMapped: false });
+
   const ceilingTile = texture(288, 288, (ctx, w, h) => {
     ctx.fillStyle = "#898984";
     ctx.fillRect(0, 0, w, h);
@@ -427,14 +457,15 @@ export function createRoom(onMaterialLoad) {
   for (const z of [-6.5, -2.9, 0.75, 4.4, 8.03]) {
     box(15.6, 0.3, 0.24, 0, 4.73, z, rib);
     box(6.1, 0.105, 0.36, 0, 4.65, z + 0.43, black, scene, 0.022);
-    box(5.65, 0.018, 0.129, 0, 4.59, z + 0.43, diffuser, scene, 0.008);
-    if (z === 0.75) {
-      installAreaLight(scene, [0, 4.55, z + 0.43], [0, 0, z + 0.43], [5.65, 0.20], 0xffe3ca, 6.5);
-    }
+    linearLight(scene,0,4.57,z+.43,5.65,.129);
+    installAreaLight(scene, [0, 4.55, z + 0.43], [0, 0, z + 0.43], [5.65, 0.20], 0xffce90, 8.5);
     for (const side of [-1, 1]) {
       box(3.8, 0.035, 2.59, side * 5.43, 4.765, z - 0.08, acousticCeiling);
       box(3.81, 0.045, 0.052, side * 5.43, 4.744, z + 1.22, rib);
     }
+  }
+  for(const offset of [-5.23,5.43]) {
+    lamp(0xffc48a,1.85,workbench.x+.39,1.60,workbench.z+offset-.16,1.86);
   }
   const { display: overview, alarmDisplay, updateOverview } = buildCommandDeck({ scene, box, texture, lamp, steel, black, pbr, interactables });
   const updateRig = buildPilotRig({ scene, box, texture, steel, black, interactables });
@@ -479,6 +510,7 @@ export function createRoom(onMaterialLoad) {
     liveMonitor(liveDisplay, state);
     updateOverview(state);
     updatePlant(state);
+    updateWalk(state);
     updateRig(state);
     const run = controlCaps.get("run");
     const sensor = controlCaps.get("sensor");

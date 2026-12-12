@@ -19,13 +19,50 @@
     reported: monitor.querySelector("#tank-reported")
   };
   const buttons = [...document.querySelectorAll("#telemetry [data-tank-action], #ot-diagnostics [data-tank-action]")];
-  const tank = new TankModel();
+  const dialog = document.querySelector("#shift");
+  const field = id => document.getElementById(id);
+  plots.push(dialog.querySelector("canvas"));
+  const handoff = new URLSearchParams(location.search).get("shift") === "55";
+  let saved;
+  try {
+    saved = JSON.parse(sessionStorage.getItem(handoff ? "deck-handoff" : "deck-shift-v1"));
+    sessionStorage.removeItem("deck-handoff");
+  } catch { /* Storage is optional. */ }
+  let tank = TankModel.restore(saved?.tank);
+  let samples = saved?.samples || [tank.snapshot()];
+  function persist() {
+    try {
+      sessionStorage.setItem("deck-shift-v1", JSON.stringify({ tank: tank.save(), samples }));
+    } catch { /* Keep the in-memory session available. */ }
+  }
+  window.addEventListener("pagehide", persist);
   const samplePeriod = 0.2;
   const duration = 30;
   const count = Math.round(duration / samplePeriod);
-  const history = Array.from({ length: count }, () => ({
-    setpoint: tank.setpoint, level: tank.level, reported: tank.reported
-  }));
+  let history;
+  function rebuildHistory() {
+    history = samples.slice(-count - 1);
+    if (history.length === 1) history.unshift(history[0]);
+  }
+  function startIncident(replay) {
+    hideCsv();
+    last = performance.now();
+    tank = new TankModel();
+    samples = [tank.snapshot()];
+    tank.command("sensor");
+    tank.command("raise");
+    if (replay) {
+      for (let i = 0; i < 25; i++) {
+        tank.step(samplePeriod);
+        samples.push(tank.snapshot());
+      }
+    }
+    rebuildHistory();
+    publish();
+    persist();
+  }
+  if (handoff) window.history.replaceState(null, "", location.pathname);
+  rebuildHistory();
 
   function drawTrend(canvas) {
     const bounds = canvas.getBoundingClientRect();
@@ -39,8 +76,8 @@
     context.setTransform(scale, 0, 0, scale, 0, 0);
     context.clearRect(0, 0, bounds.width, bounds.height);
     const plot = { left: 25, top: 8, right: bounds.width - 7, bottom: bounds.height - 17 };
-    const x = (index) => plot.left + (plot.right - plot.left) * index / (history.length - 1);
-    const y = (level) => plot.bottom - (plot.bottom - plot.top) * (level - 15) / 80;
+    const x = (index) => plot.left + (plot.right - plot.left) * (count + 1 - history.length + index) / count;
+    const y = (level) => plot.bottom - (plot.bottom - plot.top) * level / 100;
     context.font = "10px Consolas, monospace";
     context.textBaseline = "middle";
 
@@ -74,7 +111,7 @@
     context.lineWidth = 1.4;
     trace("setpoint", "#d1a4ff", [4, 3], true);
     trace("level", "#9ae6ee", []);
-    trace("reported", tank.sensorHeld ? "#ffcb79" : "#e7faff", [2, 3]);
+    trace("reported", "#ffcb79", [2, 3]);
     context.setLineDash([]);
   }
 
@@ -109,16 +146,132 @@
       if (button.dataset.tankAction === "run") button.setAttribute("aria-pressed", String(tank.running));
       if (button.dataset.tankAction === "sensor") button.setAttribute("aria-pressed", String(tank.sensorHeld));
     }
+    renderShift(alarmText, hasUnacknowledged);
     drawTrends();
     document.dispatchEvent(new CustomEvent("tank-state", {
-      detail: { running: tank.running, sensorHeld: tank.sensorHeld, reportAge: tank.reportAge, alarm: monitor.dataset.alarm,
+      detail: { inlet: tank.inlet, outlet: tank.outlet, running: tank.running, sensorHeld: tank.sensorHeld, reportAge: tank.reportAge, alarm: monitor.dataset.alarm,
         label: alarmText, setpoint: tank.setpoint, level: tank.level, reported: tank.reported, history }
     }));
   }
 
+  let renderedEvent;
+  function renderShift(alarmText, unacked) {
+    const chip = document.querySelector(".shift-chip");
+    chip.textContent = "T-101 · " + tank.reported.toFixed(1) + "%" + (tank.alarms.size ? " ⚠" : "");
+    chip.classList.toggle("warning", tank.alarms.size > 0);
+    monitor.querySelector('[data-tank-action="sensor"]').textContent = tank.sensorHeld ? "Restore signal" : "Hold sensor";
+    monitor.querySelector('[data-tank-action="run"]').textContent = tank.running ? "Pause flow" : "Resume flow";
+    if (!dialog.open) return;
+    const readout = dialog.querySelector(".shift-status");
+    if (readout.textContent !== alarmText) readout.textContent = alarmText;
+    readout.classList.toggle("warning", tank.alarms.size > 0);
+    field("sp").textContent = output.setpoint.value;
+    field("pv").textContent = output.reported.value;
+    field("age").textContent = diagnosticsOutput.age.value;
+    field("local").textContent = output.level.value;
+    field("inlet").textContent = tank.inlet.toFixed(2) + " L/s";
+    field("outlet").textContent = tank.outlet.toFixed(2) + " L/s";
+    field("inventory").setAttribute("y", 145 - tank.level * 1.3);
+    field("inventory").setAttribute("height", tank.level * 1.3);
+    field("target-line").setAttribute("d", "M147 " + (145 - tank.setpoint * 1.3) + " h106");
+    const action = name => dialog.querySelector('[data-tank-action="' + name + '"]');
+    action("acknowledge").disabled = !unacked;
+    action("lower").disabled = tank.setpoint <= 20;
+    action("raise").disabled = tank.setpoint >= 90;
+    action("run").textContent = tank.running ? "Pause flow" : "Resume flow";
+    action("load").textContent = tank.load ? "Restore demand · 5 L/s" : "Raise demand · 8 L/s";
+    action("sensor").textContent = tank.sensorHeld ? "Restore reporting" : "Freeze reporting";
+    let advice = "Raise the target or change outlet demand. Watch the local level follow the difference between the flows.";
+    if (tank.sensorHeld) {
+      advice = "Check the local gauge against the frozen report. The link alarms at 1.5 s.";
+      if (tank.inspection) {
+        const delta = tank.inspection.level - tank.inspection.reported;
+        advice = "At inspection, local minus report was " + delta.toFixed(1) + " points. "
+          + (unacked ? "Acknowledge the alarm, then restore reporting." : "Restore reporting to refresh the display.");
+      }
+    } else if (tank.alarms.size) advice = "Review the level and adjust the target or outlet demand. Acknowledging leaves the alarm active.";
+    else if (!tank.running) advice = "Both flows are paused. Resume flow to continue the test.";
+    else if (tank.load) advice = "Higher demand leaves a steady offset with proportional control. Restore demand to recover the target.";
+    else if (tank.review) {
+      const { age, acknowledged, checked } = tank.review;
+      advice = "Signal restored after " + age.toFixed(1) + " s. "
+        + (checked ? "Gauge checked. " : "Gauge check missed. ")
+        + (acknowledged ? "Alarm acknowledged." : "Alarm cleared without acknowledgement.");
+    }
+    field("shift-next").textContent = advice;
+    if (renderedEvent !== tank.events[0]) {
+      renderedEvent = tank.events[0];
+      field("shift-log").replaceChildren(...tank.events.map(event => {
+        const row = document.createElement("li");
+        for (const value of [event.time.toFixed(1) + " s", event.message, event.level.toFixed(1) + " / " + event.reported.toFixed(1) + "%"]) {
+          const cell = document.createElement("span");
+          cell.textContent = value;
+          row.append(cell);
+        }
+        return row;
+      }));
+    }
+  }
+
+  function openShift() {
+    dialog.showModal();
+    dialog.scrollTop = 0;
+    field("tour-route").hidden = !!document.querySelector(".is-zoomed") || document.documentElement.classList.contains("deck-tour");
+    publish();
+  }
+  document.querySelectorAll("[data-shift]").forEach(button => button.addEventListener("click", openShift));
+  document.addEventListener("shift-open", openShift);
+  dialog.querySelector("[data-close-shift]").onclick = () => dialog.close();
+  dialog.querySelectorAll("[data-tank-action]").forEach(button => {
+    button.onclick = () => command(button.dataset.tankAction);
+  });
+  field("incident").onclick = () => startIncident(false);
+  field("tour-route").onclick = () => {
+    dialog.close();
+    document.addEventListener("portfolio-tour-enter", () => {
+      if (document.documentElement.classList.contains("room-3d")) {
+        document.querySelector('[data-room-shortcut="plant"]').click();
+      } else document.querySelector('.room-scene [href="#telemetry"]').click();
+    }, { once: true });
+    document.querySelector("[data-enter-tour]").click();
+  };
+  function shiftCsv() {
+    const rows = samples.map(s => [s.time, "sample", s.level, s.reported, s.setpoint, s.inlet, s.outlet, s.age, s.held, s.alarms]);
+    for (const e of [...tank.events].reverse()) rows.push([e.time, e.message, e.level, e.reported, "", "", "", "", "", ""]);
+    rows.sort((a, b) => a[0] - b[0]);
+    return ["seconds,event,local_pct,reported_pct,target_pct,in_Lps,out_Lps,age_s,held,alarms",
+      ...rows.map(row => row.map(value => typeof value === "number" ? value.toFixed(4) : value).join(","))].join("\r\n");
+  }
+  const csvBox = field("csv-data");
+  function hideCsv() {
+    csvBox.hidden = true;
+    field("view-csv").textContent = "View CSV";
+  }
+  dialog.addEventListener("close", hideCsv);
+  field("view-csv").onclick = () => {
+    if (!csvBox.hidden) return hideCsv();
+    csvBox.value = shiftCsv();
+    csvBox.hidden = false;
+    field("view-csv").textContent = "Hide CSV";
+    csvBox.focus();
+    csvBox.select();
+  };
+  field("export-shift").onclick = () => {
+    const csv = shiftCsv();
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    link.download = "T101-shift.csv";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  };
+
   function command(action) {
     tank.command(action);
-    history[history.length - 1] = { setpoint: tank.setpoint, level: tank.level, reported: tank.reported };
+    history[history.length - 1] = tank.snapshot();
+    hideCsv();
+    persist();
     publish();
   }
 
@@ -129,11 +282,28 @@
   document.addEventListener("tank-command", (event) => command(event.detail));
   const observer = new ResizeObserver(drawTrends);
   for (const plot of plots) observer.observe(plot);
+  let last = performance.now();
+  document.addEventListener("visibilitychange", () => {
+    last = performance.now();
+    if (document.hidden) persist();
+  });
   setInterval(() => {
-    tank.step(samplePeriod);
-    history.push({ setpoint: tank.setpoint, level: tank.level, reported: tank.reported });
-    history.shift();
+    if (document.hidden) return;
+    const now = performance.now();
+    if (now - last < 200) return;
+    while (now - last >= 200) {
+      tank.step(samplePeriod);
+      const sample = tank.snapshot();
+      samples.push(sample);
+      if (samples.length > 3001) samples.shift();
+      history.push(sample);
+      if (history.length > count + 1) history.shift();
+      last += 200;
+    }
     publish();
-  }, samplePeriod * 1000);
-  publish();
+  }, 100);
+  document.addEventListener("portfolio-3d-ready", publish);
+  if (handoff && !saved) startIncident(true);
+  if (handoff) openShift();
+  else publish();
 })();

@@ -1,3 +1,5 @@
+import { relief, testFinish } from "./instrument-finish.js";
+import { cabinet } from "./control-cabinet.js";
 import {
   CatmullRomCurve3, CylinderGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry,
   TubeGeometry, Vector3,
@@ -6,12 +8,9 @@ import {
 export function buildBenchInstruments({ scene, box, texture, steel, black, powderCoat, bench }) {
   const { x, z } = bench;
   const dial = new MeshStandardMaterial({ color: 0x293236, roughness: .72 });
-  const blue = new MeshStandardMaterial({ color: 0x325269, roughness: .65 });
   const yellow = new MeshStandardMaterial({ color: 0xa58444, roughness: .59 });
   const redLead = new MeshStandardMaterial({ color: 0x9e4239, roughness: .72 });
-  const green = new MeshBasicMaterial({ color: 0x8ad4a7 });
-  const knob = new CylinderGeometry(.029, .031, .029, 16);
-  const jack = new CylinderGeometry(.017, .017, .019, 16);
+  const jack = new CylinderGeometry(.012,.014,.044,24);
 
   function mountedCylinder(geometry, material, bx, by, bz) {
     const part = new Mesh(geometry, material);
@@ -28,24 +27,19 @@ export function buildBenchInstruments({ scene, box, texture, steel, black, powde
   }
 
   const scopeZ = z - .94;
-  box(.38, .34, .80, x - .09, 1.175, scopeZ, powderCoat, scene, .027);
-  box(.04, .30, .74, x + .113, 1.176, scopeZ, black, scene, .012);
-  box(.039, .21, .49, x + .139, 1.195, scopeZ + .092, dial, scene, .007);
-  const scope = texture(660, 245, (c, w, h) => drawScope(c, w, h));
-  labelPlane(.465, .191, x + .16, 1.195, scopeZ + .092, scope);
-  for (const y of [1.127, 1.205, 1.276]) mountedCylinder(knob, steel, x + .161, y, scopeZ - .267);
-  mountedCylinder(jack, green, x + .164, 1.087, scopeZ + .260);
-  mountedCylinder(jack, steel, x + .164, 1.087, scopeZ + .18);
+  const ivory = new MeshStandardMaterial({color:0xbcb4a8,roughness:.47});
+  box(.38,.34,.65,x-.09,1.175,scopeZ,ivory,scene,.014);
+  const scopeFace=relief(testFinish,.636,.326,x+.103,1.175,scopeZ,Math.PI/2,
+    [4,6,1250,654,1254,1254],[[810,226,24,34],[945,226,24,34],[1118,162,22,26],
+      [1124,273,51,47],[812,367,38,41],[945,367,38,41],[1096,413,26,32],
+      [104,581,32,19],[254,581,32,19],...[142,207,276,343,412].map(y=>[700,y,17,9,true])]);
+  scene.add(scopeFace);
+  const scope = texture(660, 452, (c, w, h) => drawScope(c, w, h));
+  labelPlane(.302, .205, x + .104, 1.203, scopeZ + .142, scope);
+  for(const dz of [.267,.19]) mountedCylinder(jack, steel, x+.132, 1.049, scopeZ+dz);
 
   const panelZ = z + .85;
-  box(.033, .42, .95, x - .29, 1.24, panelZ, powderCoat, scene, .008);
-  box(.058, .034, .86, x - .255, 1.21, panelZ, steel, scene, .004);
-  for (const [i, width] of [.19, .13, .13, .092, .092].entries()) {
-    const offset = panelZ + .35 - i * .158;
-    box(.1, .23, width - .025, x - .205, 1.24, offset, i < 3 ? blue : dial, scene, .009);
-    box(.011, .052, width * .65, x - .148, 1.286, offset, steel, scene, .002);
-    for (const y of [1.165, 1.318]) mountedCylinder(jack, i < 3 ? green : steel, x - .145, y, offset);
-  }
+  cabinet(scene,x-.29,1.432,panelZ,Math.PI/2,.828);
   const tag = texture(540, 88, (c, w, h) => {
     c.fillStyle = "#303d44";
     c.fillRect(0, 0, w, h);
@@ -53,21 +47,28 @@ export function buildBenchInstruments({ scene, box, texture, steel, black, powde
     c.font = "bold 41px monospace";
     c.fillText("PLC / I/O TEST RIG", 20, 61);
   });
-  box(.029, .116, .85, x - .283, 1.494, panelZ, powderCoat, scene, .004);
-  labelPlane(.83, .112, x - .265, 1.494, panelZ, tag);
+  box(.029, .116, .85, x - .283, 1.935, panelZ, powderCoat, scene, .004);
+  labelPlane(.83, .112, x - .265, 1.935, panelZ, tag);
   box(.34, .043, .48, x + .098, 1.033, panelZ -.23, dial, scene, .012);
-  const meter = box(.136, .043, .216, x + .108, 1.072, panelZ - .275, yellow, scene, .01);
-  meter.rotation.y = .15;
-  box(.071, .006, .069, x + .108, 1.098, panelZ - .236, dial, scene, .004);
+  const meter=box(.125,.043,.258,x+.108,1.076,panelZ-.275,yellow,scene,.01);
+  meter.rotation.y=.15;
+  const fascia=relief(testFinish,.249,.117,0,.0218,0,0,[17,694,1235,1241,1254,1254],
+    [[714,966,150,34]]);
+  fascia.rotation.order="YXZ";
+  fascia.rotation.x=-Math.PI/2;
+  fascia.rotation.y=Math.PI/2;
+  meter.add(fascia);
   for (const [end, material] of [[-.28, redLead], [-.10, black]]) {
     const line = new CatmullRomCurve3([
-      [x + .17, 1.088, scopeZ + .241 + end * .24],
-      [x + .32, 1.044, scopeZ + .29 + end],
-      [x + .26, 1.041, z + .15 + end],
+      [x + .153, 1.049, scopeZ + (end===-.28?.19:.267)],
+      [x+.23,1.038,scopeZ+(end===-.28?.19:.267)],
+      [x+(end===-.28?.347:.293),1.026,scopeZ+(end===-.28?.24:.322)],
+      [x+(end===-.28?.365:.31),1.026,scopeZ+(end===-.28?.378:.434)],
+      [x + .25, 1.026, z + .15 + end],
       [x - .02, 1.042, panelZ + end],
-      [x - .14, 1.166, panelZ + end],
+      [x - .234, 1.206, panelZ + end],
     ].map(coords => new Vector3(...coords)));
-    scene.add(new Mesh(new TubeGeometry(line, 25, .009, 6, false), material));
+    scene.add(new Mesh(new TubeGeometry(line, 56, .005, 10, false), material));
   }
   return (state) => {
     const { width, height } = scope.image;
@@ -90,8 +91,14 @@ function drawScope(c, w, h, history = []) {
     c.beginPath(); c.moveTo(24, y); c.lineTo(w - 24, y); c.stroke();
   }
   c.fillStyle = "#c9dedf";
-  c.font = "18px monospace";
+  c.font = "bold 22px monospace";
   c.fillText("T-101   LEVEL / TRANSMITTER", 25, 29);
+  c.font="20px monospace";
+  c.fillStyle="#8ad3ae";
+  c.fillText("CH1  LEVEL",387,29);
+  c.fillStyle="#e9bf76";
+  c.fillText("CH2  TX",548,29);
+  c.lineWidth=3;
   for (const [key, color] of [["level", "#8ad3ae"], ["reported", "#e9bf76"]]) {
     const values = history.length > 1 ? history : [{ [key]: 55 }, { [key]: 55 }];
     c.strokeStyle = color;

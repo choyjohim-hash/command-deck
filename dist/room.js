@@ -192,7 +192,7 @@ if (typeof ResizeObserver === "function") {
     root.classList.remove("tour-awaiting");
     tourEntry.removeAttribute("aria-busy");
     const active3D = root.classList.contains("room-3d");
-    tourLabel.textContent = active3D ? "Enter the 3D tour" : "Enter the panoramic tour";
+    tourLabel.textContent = active3D ? "Explore the 3D campus" : "Enter the panoramic tour";
     root.classList.add("deck-tour");
     const entry = active3D ? cameraControls.querySelector(".enter-room") : directory.querySelector("summary");
     entry.focus({ preventScroll: true });
@@ -213,12 +213,12 @@ if (typeof ResizeObserver === "function") {
     if (awaitingTour) return;
     awaitingTour = true;
     tourEntry.setAttribute("aria-busy", "true");
-    tourLabel.textContent = "Opening reception…";
+    tourLabel.textContent = "Opening campus…";
     requestAnimationFrame(() => requestAnimationFrame(() => {
       if (!awaitingTour) return;
       root.classList.add("tour-awaiting");
       loadTimer = setTimeout(finishTourLoad, 10000);
-      import("./room3d.js?v=plant-walk-column-bay").then(({ startExperience }) => {
+      import("./room3d.js?v=campus8").then(({ startExperience }) => {
         if (awaitingTour) startExperience();
       }).catch((error) => {
         console.info("The panoramic tour is available while 3D is unavailable.", error.message);
@@ -300,7 +300,7 @@ if (typeof ResizeObserver === "function") {
     approachScreen();
   });
   window.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape") return;
+    if (event.key !== "Escape" || document.querySelector("dialog[open]")) return;
     if (!activeLink) {
       const menu = roomMenus.find((item) => item.open);
       if (menu) {

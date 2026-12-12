@@ -1,4 +1,6 @@
-import { Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, PointLight } from "three";
+import { architecturalGlass } from "./architectural-materials.js";
+import { parts, processLines } from "./campus-detail.js";
+import { CircleGeometry, CylinderGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, PointLight } from "three";
 
 export const plantWalk = {
   threshold: 1.05, center: 13.8, doorHalfWidth: 1.04,
@@ -20,12 +22,14 @@ export function isPlantWalkable(x, z) {
     .every(([dx, dz]) => onDeck(x + dx, z + dz));
 }
 
-export function buildPlantWalk({ plant, box, texture, steel }) {
+export function buildPlantWalk({ plant, box, texture, steel, interactables }) {
+  processLines(plant);
+  const fittings=parts(plant);
   const walkway = steel.clone();
   walkway.color.setHex(0x7c8790);
   walkway.roughness = .76;
   const rail = new MeshStandardMaterial({ color: 0xac7b35, metalness: .38, roughness: .51 });
-  const marking = new MeshBasicMaterial({ color: 0xd4ac55, toneMapped: false });
+  const marking = new MeshStandardMaterial({ color: 0xd4ac55, roughness:.67 });
   const frame = new MeshStandardMaterial({ color: 0x364049, metalness: .42, roughness: .58 });
   const place = (w, h, d, x, y, z, surface) =>
     box(w, h, d, x, y, z - plant.position.z, surface, plant);
@@ -65,16 +69,64 @@ export function buildPlantWalk({ plant, box, texture, steel }) {
     const length = Math.hypot(bx - ax, bz - az);
     const alongX = ax !== bx;
     for (const y of [.52, 1.04]) {
-      place(alongX ? length : .045, .049, alongX ? .045 : length, (ax + bx) / 2, y, (az + bz) / 2, rail);
+      fittings.cyl(.024,length,rail,(ax+bx)/2,y,(az+bz)/2-plant.position.z,alongX?0:Math.PI/2,0,alongX?Math.PI/2:0);
     }
     const intervals = Math.ceil(length / 1.32);
     for (let post = 0; post < intervals; post++) {
       const t = post / intervals;
-      place(.055, 1.06, .055, ax + (bx - ax) * t, .53, az + (bz - az) * t, rail);
+      const px=ax+(bx-ax)*t,pz=az+(bz-az)*t-plant.position.z;
+      fittings.cyl(.027,1.065,rail,px,.53,pz);
+      fittings.cyl(.069,.016,frame,px,.006,pz);
+      for(const h of [.048,.52,1.031])fittings.cyl(.035,.07,rail,px,h,pz);
+      for(const dir of [-1,1])fittings.cyl(.008,.011,steel,px+dir*.052,.018,pz);
     }
   }
   place(.055, 1.06, .055, landing.left, .53, landing.south, rail);
 
+  // Local analogue indication reads the simulated vessel directly, even on a held network sample.
+  const dialZ = -1.96 - plant.position.z;
+  const dial = texture(512,512,(c,w,h)=>{
+    c.fillStyle="#eeeadd"; c.fillRect(0,0,w,h);
+    c.translate(256,256); c.fillStyle="#17262d"; c.textAlign="center";
+    for(let i=0;i<=50;i++){
+      const a=(i/50-.5)*Math.PI*1.5;
+      c.save(); c.rotate(a); c.fillRect(-2,-232,4,i%5?14:27); c.restore();
+      if(!(i%5)){
+        c.font="bold 28px monospace";
+        c.fillText(i*2,174*Math.sin(a),-174*Math.cos(a)+9);
+      }
+    }
+    c.font="bold 26px monospace";c.fillText("LEVEL %",0,95); c.fillText("LI-101",0,147);
+  });
+  function housing(r,l,x,mat){
+    const m=new Mesh(new CylinderGeometry(r,r,l,48),mat);
+    m.rotation.z=Math.PI/2; m.position.set(x,1.8,dialZ);plant.add(m);
+  }
+  housing(.044,.26,12.901,steel);
+  housing(.216,.128,13.023,frame);
+  housing(.21,.026,13.09,steel);
+  const face=new Mesh(new CircleGeometry(.192,64),new MeshStandardMaterial({
+    map:dial,roughness:.88,emissiveMap:dial,emissive:0xffffff,emissiveIntensity:.36,
+    ...(typeof CINEMA !== "undefined" && CINEMA ? {color:0x383838,emissiveIntensity:.66} : {})}));
+  const crystal=new Mesh(new CircleGeometry(.193,64),architecturalGlass({roughness:.19}));
+  crystal.material.opacity=.014;
+  crystal.rotation.y=Math.PI/2;
+  crystal.position.set(13.127,1.8,dialZ);
+  plant.add(crystal);
+  fittings.ring(.201,.011,steel,13.124,1.8,dialZ,0,Math.PI/2);
+  for(let i=0;i<6;i++){
+    const a=i*Math.PI/3;
+    fittings.cyl(.006,.009,frame,13.132,1.8+.202*Math.cos(a),dialZ+.202*Math.sin(a),0,0,Math.PI/2);
+  }
+  fittings.bake();
+  face.position.set(13.104,1.8,dialZ);
+  face.rotation.y=Math.PI/2;
+  face.userData={inspection:"Read T-101 local gauge",gauge:true};
+  interactables.push(face);plant.add(face);
+  const needle=box(.006,.166,.007,13.11,1.8,dialZ,new MeshBasicMaterial({color:0xc53713}),plant);
+  needle.geometry.translate(0,.069,0);
+  housing(.015,.012,13.116,frame);
+  const displays = [];
   const markers = [
     { x: 13.13, z: -1.96, angle: Math.PI / 2, title: "01  SURGE VESSEL", subtitle: "T-101  /  LEVEL GAUGE" },
     { x: 11.1, z: -5.65, angle: 0, title: "02  PIPE RACK", subtitle: "PIPEWORK & SUPPORTS" },
@@ -97,9 +149,33 @@ export function buildPlantWalk({ plant, box, texture, steel }) {
     sign.rotation.y = angle;
     sign.position.set(x + Math.sin(angle) * .04, height, z + Math.cos(angle) * .04 - plant.position.z);
     plant.add(sign);
-    const light = new PointLight(0xffd6a0, 12, 3.2, 2);
-    light.position.set(x, 1.90, z - plant.position.z);
+    if (!title.startsWith("03")) {
+      const gauge = title.startsWith("01");
+      sign.userData.inspection = gauge ? "Read T-101 local gauge" : "Review inlet and outlet flows";
+      sign.userData.gauge = gauge;
+      interactables.push(sign);
+      displays.push({ map, gauge });
+    }
+    const gaugeBay=title.startsWith("01");
+    const light = new PointLight(0xffdfbb, gaugeBay?1.9:6, 3.2, 2);
+    light.position.set(x+(gaugeBay?.42:0),gaugeBay?2.35:1.9,z-plant.position.z+(gaugeBay?.33:0));
     light.userData.plantWalkLight = true;
     plant.add(light);
   }
+  return state => {
+    needle.rotation.x=(.5-state.level/100)*Math.PI*1.5;
+    for (const { map, gauge } of displays) {
+      const line = gauge ? "LOCAL " + state.level.toFixed(1) + "%  /  CHECK ↗"
+        : "IN " + state.inlet.toFixed(1) + "  OUT " + state.outlet.toFixed(1) + " L/s";
+      if (map.userData.lastLine === line) continue;
+      map.userData.lastLine = line;
+      const ctx = map.image.getContext("2d");
+      ctx.fillStyle = "#18272c";
+      ctx.fillRect(10, 84, 470, 90);
+      ctx.fillStyle = "#a7e7df";
+      ctx.font = "bold 29px monospace";
+      ctx.fillText(line, 26, 133, 438);
+      map.needsUpdate = true;
+    }
+  };
 }

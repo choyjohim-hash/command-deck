@@ -26,6 +26,9 @@ export function makeMaterialLibrary(redraw) {
       roughnessMap: mapFor(name, "rough", repeats),
       ...parameters
     });
+    // Metres covered by one swatch. Furniture and panels use this instead
+    // of stretching the same image from edge to edge on every part.
+    material.userData.swatch = {concrete:3.1, plaster:2.1, walnut:1.32, leather:.62, wool:.36}[name];
     if (roughnessRange) {
       const [minimum, maximum] = roughnessRange;
       material.onBeforeCompile = (shader) => {
@@ -40,16 +43,31 @@ export function makeMaterialLibrary(redraw) {
   };
 }
 
+export function dressPanel(geometry,mat,w,h,d,x,y,z) {
+  const scale = mat.userData.swatch;
+  if (!scale || !mat.map) return;
+  const uv = geometry.attributes.uv;
+  // Both Three box layouts have six consecutive faces, each with its own UVs.
+  const stride = uv.count/6;
+  const u0 = (x*.317+y*.713+z*.421)%1, v0=(z*.52-y*.29+x*.11)%1;
+  for(let i=0;i<uv.count;i++){
+    const axis = Math.floor(i/(stride*2));
+    const width = axis===0?d:w, height=axis===1?d:h;
+    uv.setXY(i,(u0+uv.getX(i)*width/scale)/mat.map.repeat.x,
+               (v0+uv.getY(i)*height/scale)/mat.map.repeat.y);
+  }
+}
+
 export function architecturalGlass({ roughness = 0.11 } = {}) {
   const pane = new MeshPhysicalMaterial({
     color: 0xdbe8e5, roughness, ior: 1.5, envMapIntensity: 0.8,
-    transparent: true, opacity: 0.018, depthWrite: false, forceSinglePass: true
+    transparent: true, opacity: 0.045, depthWrite: false, forceSinglePass: true
   });
   pane.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace("#include <opaque_fragment>", `
       float grazing = 1.0 - clamp(dot(normal, geometryViewDir), 0.0, 1.0);
-      diffuseColor.a = opacity + 0.27 * pow(grazing, 5.0);
-      outgoingLight = totalDiffuse * 0.09 + totalSpecular * 2.0;
+      diffuseColor.a = opacity + 0.43 * pow(grazing, 4.0);
+      outgoingLight = totalDiffuse * 0.045 + totalSpecular * 2.7;
       #include <opaque_fragment>
     `);
   };

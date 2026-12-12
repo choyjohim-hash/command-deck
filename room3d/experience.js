@@ -1,4 +1,6 @@
-import { AgXToneMapping, CurvePath, Euler, LineCurve3, PCFShadowMap, PerspectiveCamera, PointLight, PMREMGenerator, Quaternion, Raycaster, Vector2, Vector3, WebGLRenderer } from "three";
+import { BoxGeometry, MeshBasicMaterial, Mesh, AgXToneMapping, CurvePath, Euler, LineCurve3, PCFShadowMap, PerspectiveCamera, PointLight, PMREMGenerator, Quaternion, Raycaster, Vector2, Vector3, WebGLRenderer } from "three";
+import { finishCampus, roomReflections } from "./cinema.js";
+import { installLightField } from "./light-field.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { RectAreaLightUniformsLib } from "three/addons/lights/RectAreaLightUniformsLib.js";
 import { createRoom, deskPanel, obstacles, spawn } from "./space.js";
@@ -9,6 +11,7 @@ import { createPoolAudio } from "./pool-audio.js";
 import { findWalkPath } from "./walk-path.js";
 import { connectFluteKeys } from "./flute-voice.js";
 import { makeArchitecturalRenderer } from "./render-quality.js";
+import { lab, labFurniture } from "./research-lab.js";
 import { reception, receptionFurniture } from "./reception.js";
 import { installReceptionist } from "./receptionist.js";
 import { forecourtFurniture, workshopEntrance } from "./workshop-entrance.js";
@@ -42,6 +45,7 @@ export function startExperience() {
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   const { scene, receptionScene, entranceScene, deckScene, plantScene, annexes, workshopSky, interactables, drawers, updateTank, updatePool, doors, flute, lid } = createRoom(() => { dirty = true; });
   const doorsByLocation = [
+    { id: "lab", from: "reception", geometry: doors.lab, threshold: lab.threshold, axis: "x", across: "z", center: lab.center, room: lab },
     { id: "reception", geometry: doors.reception, threshold: reception.threshold, axis: "z", across: "x", center: reception.center, room: reception },
     { id: "outside", from: "reception", geometry: doors.outside, threshold: workshopEntrance.threshold, axis: "z", across: "x", center: workshopEntrance.center, room: workshopEntrance },
     { id: "lounge", geometry: doors.lounge, threshold: listeningRoom.threshold, axis: "z", across: "x", center: 0, room: listeningRoom },
@@ -57,7 +61,7 @@ export function startExperience() {
     return links;
   }
   const camera = new PerspectiveCamera(56, 1, 0.055, 96);
-  const tourEntry = reception.entry;
+  const tourEntry = workshopEntrance.entry;
   camera.position.set(tourEntry.x, tourEntry.y, tourEntry.z);
   camera.rotation.order = "YXZ";
   scene.add(camera);
@@ -76,7 +80,7 @@ export function startExperience() {
   let reflections;
   let architecturalRenderer;
   let firstFrame = false;
-  let firstFrameCost = 0;
+  let settledAt = 0;
   let sharpAfter = Infinity;
   let pixelRatioLimit = 1;
   let slowDraws = 0;
@@ -109,6 +113,13 @@ export function startExperience() {
   let flight;
   let transferring = false;
   let dirty = true;
+  const film = typeof CINEMA !== 'undefined' && CINEMA;
+  const setProbe = film ? roomReflections(scene,()=>{dirty=true;}) : null;
+  if(film){
+    finishCampus({scene,deckScene,receptionScene,entranceScene,plantScene,annexes},()=>{dirty=true});
+    renderer.toneMappingExposure=1.28;
+  }
+  installLightField(scene,renderer,()=>{dirty=true;});
   const receptionist = installReceptionist(receptionScene, () => { dirty = true; });
   let previousTime = 0;
   let previousWaterFrame = 0;
@@ -145,6 +156,7 @@ export function startExperience() {
   }
 
   function aim(dx, dy) {
+    settledAt = performance.now()+210;
     yaw -= dx * 0.0025;
     pitch = clamp(pitch - dy * 0.0025, -1.45, 1.45);
     dirty = true;
@@ -237,6 +249,8 @@ export function startExperience() {
     updateCamera();
     ray.setFromCamera(position, camera);
     return ray.intersectObjects(interactables, false).find(({ object, point, distance }) => {
+      if (object.userData.instrument) return currentRoom === "lab" && distance < 8;
+      if (object.userData.inspection) return currentRoom === "plant" && distance < 3.5;
       if (object.userData.ladder) return currentRoom === "pool" && distance < 4.1;
       if (swimming) return false;
       if (object.userData.door) return distance <= 4.2;
@@ -257,6 +271,8 @@ export function startExperience() {
 
   function targetTitle(object) {
     const data = object?.userData;
+    if (data?.instrument) return data.instrument;
+    if (data?.inspection) return data.inspection;
     if (data?.door) return doorFor(data.door).open ? "Close door" : "Open door";
     if (data?.ladder) return swimming ? "Climb out" : "Climb in";
     if (data?.drawer) return `${data.drawer.open ? "Close" : "Open"} ${data.drawer.title} drawer`;
@@ -307,6 +323,19 @@ export function startExperience() {
       drawer.open = !drawer.open;
       highlight(object);
       dirty = true;
+      return;
+    }
+    if (object?.userData.instrument) {
+      setPlaying(false);
+      if (locked()) document.exitPointerLock();
+      document.dispatchEvent(new CustomEvent("campus-equipment", { detail: object.userData.instrument }));
+      return;
+    }
+    if (object?.userData.inspection) {
+      setPlaying(false);
+      if (locked()) document.exitPointerLock();
+      if (object.userData.gauge) document.dispatchEvent(new CustomEvent("tank-command", { detail: "inspect" }));
+      document.dispatchEvent(new Event("shift-open"));
       return;
     }
     if (object?.userData.exhibit) {
@@ -546,6 +575,7 @@ export function startExperience() {
     if (locked() && playing) aim(event.movementX, event.movementY);
   });
   window.addEventListener("keydown", (event) => {
+    if (document.querySelector("dialog[open]")) return;
     if (flight?.route?.ladderYaw !== undefined) return;
     if (event.code === "Escape" && flight?.route) {
       flight = undefined;
@@ -652,7 +682,11 @@ export function startExperience() {
   document.addEventListener("tank-state", (event) => {
     if (!root.classList.contains("room-3d")) return;
     updateTank(event.detail);
-    dirty = true;
+    // Keep the model current everywhere without redrawing unseen instruments.
+    if (currentRoom === "deck" || currentRoom === "plant" || station ||
+        doorsByLocation.some(door=>door.progress>0 &&
+          ((door.from??"deck")==="deck" && currentRoom===door.id ||
+            door.id==="plant" && currentRoom==="trophy"))) dirty=true;
   });
   canvas.addEventListener("pointerleave", () => {
     pointer = undefined;
@@ -672,7 +706,7 @@ export function startExperience() {
   function roomAt(x, z) {
     if (x > trophyRoom.threshold && z < plantWalk.threshold) return "plant";
     if (z < workshopEntrance.threshold) return "outside";
-    if (z < reception.threshold) return "reception";
+    if (z < reception.threshold) return x > lab.threshold ? "lab" : "reception";
     if (x < poolTerrace.threshold) return "pool";
     if (x > trophyRoom.threshold) return "trophy";
     return z > listeningRoom.threshold ? "lounge" : "deck";
@@ -682,7 +716,7 @@ export function startExperience() {
     const position = { x, z };
     const roomId = roomAt(x, z);
     const furniture = {
-      outside: forecourtFurniture, reception: receptionFurniture, trophy: trophyFurniture,
+      lab: labFurniture, outside: forecourtFurniture, reception: receptionFurniture, trophy: trophyFurniture,
       lounge: loungeFurniture, pool: terraceObstacles, deck: obstacles,
     }[roomId] ?? [];
     const occupied = furniture.some((item) => Math.abs(x - item.x) < item.width / 2 + 0.32
@@ -700,7 +734,8 @@ export function startExperience() {
     if (roomId === "trophy") return x < trophyRoom.end - 0.4 && Math.abs(z - trophyRoom.center) < trophyRoom.halfWidth - 0.36;
     if (roomId === "lounge") return z < listeningRoom.end - 0.4 && Math.abs(x) < listeningRoom.halfWidth - 0.36;
     if (roomId === "pool") return x > poolTerrace.end + 0.37 && z > poolTerrace.minZ + 0.36 && z < poolTerrace.maxZ - 0.36;
-    if (roomId === "reception") return Math.abs(x - reception.center) < reception.halfWidth - 0.36;
+    if (roomId === "lab") return x < 7.06 && z > -17.70 && z < -9.65;
+    if (roomId === "reception") return x > reception.center - reception.halfWidth + .36;
     if (roomId === "outside") return z > workshopEntrance.end + .42
       && Math.abs(x - workshopEntrance.center) < workshopEntrance.halfWidth - .42;
     return true;
@@ -711,12 +746,13 @@ export function startExperience() {
     if (room !== currentRoom) {
       currentRoom = room;
       const guides = {
-        reception: "Command deck ahead. Workshop entrance behind you.",
-        outside: "Walk through the glass doors to reception.",
-        deck: "Click a screen or try the tank rig beside the instrument bench.",
+        reception: "Glass doors on the left lead to the instrumentation lab.",
+        lab: "Select the analyser, sampling robot or flow loop to explore the equipment.",
+        outside: "Start at the glass doors or open the field guide for a guided walk.",
+        deck: "Look through the process window, then visit the operator consoles.",
         lounge: "Pick up the flute or use the soundtrack panel.",
         trophy: "Explore the exhibits or take the plant door out to the inspection walk.",
-        plant: "Follow the marked walkway past the vessel, pipe rack and column bay.",
+        plant: "Click the gauge on your left to log a reading, then follow the walkway.",
         pool: "Walk around the pool or head back through the terrace door."
       };
       for (const button of shortcuts) {
@@ -726,6 +762,7 @@ export function startExperience() {
         } else button.removeAttribute("aria-current");
       }
       roomGuide.textContent = guides[room];
+      document.dispatchEvent(new CustomEvent("campus-stop", { detail: room }));
       syncPoolControls();
       prepareFullLighting();
     }
@@ -779,8 +816,8 @@ export function startExperience() {
       if (!path) return;
       for (const menu of roomMenus) menu.open = false;
       for (const routeDoor of routeDoors) setDoorOpen(routeDoor, true);
-      const viewYaw = { reception: tourEntry.yaw, outside: workshopEntrance.entry.yaw, trophy: -Math.PI / 2,
-        lounge: Math.PI, pool: Math.PI / 2, plant: plantWalk.entry.yaw, deck: spawn.yaw }[room];
+      const viewYaw = { lab: lab.entry.yaw, reception: reception.entry.yaw, outside: workshopEntrance.entry.yaw, trophy: -Math.PI / 2,
+        lounge: Math.PI, pool: Math.PI / 2, plant: .58, deck: spawn.yaw }[room];
       const rotation = new Quaternion().setFromEuler(heading.set(0.03, viewYaw, 0));
       const length = path.getLength();
       flyTo({ position: destination, rotation }, Math.max(1150, length * 220), () => {
@@ -841,9 +878,9 @@ export function startExperience() {
     const height = canvas.clientHeight;
     if (!width || !height) return;
     camera.aspect = width / height;
-    camera.fov = Math.min(90, Math.max(56, 360 / Math.PI * Math.atan(.36 / camera.aspect)));
+    camera.fov = Math.min(90, Math.max(53, 360 / Math.PI * Math.atan(.36 / camera.aspect)));
     camera.updateProjectionMatrix();
-    const pixelBudget = coarseInput.matches ? 1_650_000 : architecturalRenderer ? 2_800_000 : 3_400_000;
+    const pixelBudget = coarseInput.matches ? 1_650_000 : architecturalRenderer ? (film?4_800_000:2_800_000) : 3_400_000;
     const ratio = Math.max(1, Math.min(pixelRatioLimit, Math.sqrt(pixelBudget / (width * height))));
     renderer.setDrawingBufferSize(width, height, ratio);
     architecturalRenderer?.resize(width, height, ratio);
@@ -922,22 +959,23 @@ export function startExperience() {
   }
 
   function prepareFullLighting() {
-    if (coarseInput.matches || architecturalRenderer || upgradePending || firstFrameCost > 180 || currentRoom === "reception" || currentRoom === "outside"
+    if (architecturalRenderer || upgradePending || currentRoom === "outside"
       || !root.classList.contains("deck-tour")) return;
     upgradePending = true;
     function finishLighting() {
-      if (currentRoom === "reception" || currentRoom === "outside" || !root.classList.contains("deck-tour") || !root.classList.contains("room-3d")) {
+      if (currentRoom === "outside" || !root.classList.contains("deck-tour") || !root.classList.contains("room-3d")) {
         upgradePending = false;
         return;
       }
-      if (playing || flight || transferring || performance.now() < transitionUntil
+      if (flight || transferring || performance.now() < transitionUntil
         || doorsByLocation.some((door) => door.progress !== Number(door.open))) {
         window.setTimeout(finishLighting, 350);
         return;
       }
-      reflections = makeReflections(renderer, scene);
+      if(!film) reflections = makeReflections(renderer, scene);
       renderer.shadowMap.enabled = true;
-      architecturalRenderer = makeArchitecturalRenderer(renderer, scene, camera);
+      architecturalRenderer = makeArchitecturalRenderer(renderer, scene, camera, coarseInput.matches);
+      dirty = true;
       resize();
     }
     window.setTimeout(() => {
@@ -951,7 +989,7 @@ export function startExperience() {
   });
 
   renderer.setAnimationLoop((time) => {
-    if (firstFrame && firstFrameCost < 0) firstFrameCost = time + firstFrameCost;
+
     const frameSeconds = (time - (previousTime || time)) / 1000;
     const elapsed = Math.min(0.05, frameSeconds);
     previousTime = time;
@@ -1005,7 +1043,7 @@ export function startExperience() {
       } else slowDraws = 0;
     }
     const inReception = currentRoom === "reception";
-    const atEntrance = inReception || currentRoom === "outside";
+    const atEntrance = inReception || currentRoom === "outside" || currentRoom === "lab";
     receptionist.update(camera.position, atEntrance, poolVisible && inReception && !flight, time, motion.matches);
     welcomeButton.hidden = !receptionist.canReplay;
     const underwater = swimming && camera.position.y < basin.waterY;
@@ -1027,6 +1065,10 @@ export function startExperience() {
       dirty = true;
     }
     const warming = !firstFrame && root.classList.contains("tour-awaiting");
+    if (settledAt && time >= settledAt) {
+      settledAt = 0;
+      dirty = true;
+    }
     if (!dirty || (!poolVisible && !flight && !station && !warming)) return;
     if (playing && !touchWalk && !flight) highlight(chooseAt(cursor.set(0, 0)));
     updateCamera();
@@ -1045,23 +1087,27 @@ export function startExperience() {
     doors.plant.frame.visible = annexes.trophy.visible;
     workshopSky.visible = entranceScene.visible || annexes.pool.visible;
     const litRoom = station ? "deck" : currentRoom;
+    setProbe?.(litRoom);
     for (const { object, room } of localLights) {
       if (object.userData.plantWalkLight) object.visible = onPlantWalk;
       else if (object.userData.plantLight) object.visible = plantScene.visible;
       else object.visible = room === litRoom || (currentRoom === "plant" && room === "trophy")
-        || (atEntrance && (room === "reception" || room === "outside"));
+        || (atEntrance && (room === "reception" || room === "outside" || room === "lab"));
     }
-    renderer.shadowMap.enabled = inReception ? receptionist.ready : !!architecturalRenderer;
+    renderer.shadowMap.enabled = !!architecturalRenderer || (inReception && receptionist.ready);
     dirty = false;
-    const renderStarted = performance.now();
-    if (architecturalRenderer) architecturalRenderer.render(playing, elapsed, atEntrance, restoreEffects);
+
+    if (architecturalRenderer) {
+      const active = playing && (velocity.lengthSq() > .0001 || keys.size || touchMoves.size || lookGesture);
+      if (active || receptionist.speaking) settledAt = time + 180;
+      architecturalRenderer.render(active || settledAt > time, currentRoom, restoreEffects);
+    }
     else renderer.render(scene, camera);
     lastDraw = time;
     if (!firstFrame) {
       firstFrame = true;
       sharpAfter = time + 380;
-      // Use the slower of the draw and the next paint to choose the graphics tier.
-      firstFrameCost = performance.now() - renderStarted > 180 ? 181 : -time;
+
       document.dispatchEvent(new Event("portfolio-first-frame"));
     }
     if (poolVisible && !restoreEffects && !coarseInput.matches) prepareDoorView();
@@ -1075,6 +1121,7 @@ export function startExperience() {
     if (warmupTimer !== undefined) window.clearTimeout(warmupTimer);
     if (warmupIdle !== undefined) window.cancelIdleCallback(warmupIdle);
     receptionist.dispose();
+    setProbe?.dispose();
     reflections?.dispose();
     architecturalRenderer?.dispose();
     setPlaying(false);
@@ -1098,11 +1145,28 @@ export function startExperience() {
 
 function makeReflections(renderer, scene) {
   const environment = new RoomEnvironment();
+  // Reflect the warm ceiling strips and cool glazing as elongated light sources.
+  for (const m of environment.children) {
+    if(m.isPointLight)m.intensity*=.56;
+    if(m.isMesh && m.material?.emissive?.getHex()){
+      m.material.emissive.multiplyScalar(.55);
+    }
+  }
+  function card(x,y,z,w,h,d,color,brightness){
+    const mat=new MeshBasicMaterial({color});
+    mat.color.multiplyScalar(brightness);
+    const mesh=new Mesh(new BoxGeometry(w,h,d),mat);
+    mesh.position.set(x,y,z);
+    environment.add(mesh);
+  }
+  for(const z of [-5,-2,1,4])card(0,3.35,z,6.5,.04,.14,0xffc58d,11);
+  for(const z of [-4,-2,0,2,4])card(5,1.32,z,.04,3.14,1.82,0x9bcff6,1.6);
+  card(-4.1,1.1,1,.03,3.6,.18,0xffb566,8);
   const generator = new PMREMGenerator(renderer);
   try {
-    const map = generator.fromScene(environment, 0.033, 0.1, 75, { size: 128 });
+    const map = generator.fromScene(environment, 0.012, 0.1, 75, { size: 128 });
     scene.environment = map.texture;
-    scene.environmentIntensity = 0.29;
+    scene.environmentIntensity = 0.25;
     return map;
   } catch {
     return undefined;

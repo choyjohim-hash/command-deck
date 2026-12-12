@@ -1,4 +1,4 @@
-import { CatmullRomCurve3, Group, Mesh, MeshStandardMaterial, TubeGeometry, Vector3 } from "three";
+import { BoxGeometry, CatmullRomCurve3, Group, Mesh, MeshStandardMaterial, TubeGeometry, Vector3 } from "three";
 
 const piping = new MeshStandardMaterial({ color: 0x655a4c, roughness: .90 });
 const foot = new MeshStandardMaterial({ color: 0x272827, roughness: .87 });
@@ -12,17 +12,52 @@ function tube(parent, points, radius, material, closed = false) {
   parent.add(mesh);
 }
 
+// Sample a rounded foam core, bow the top and pinch it just inside the welt.
+// Keep the underlying box UVs so the existing fabrics follow each panel.
+function paddedCore(length, depth, thickness, fabric) {
+  const g = new BoxGeometry(length, thickness, depth, 28, 10, 22);
+  const pos = g.attributes.position, normal = g.attributes.normal;
+  const h = thickness/2, r = h*.82, a = length/2, b = depth/2;
+  const clamp = (v,m) => Math.max(-m,Math.min(v,m));
+  const point = new Vector3(), n = new Vector3();
+  for (let i=0;i<pos.count;i++) {
+    point.fromBufferAttribute(pos,i);
+    const {x,y,z} = point;
+    point.set(clamp(x,a-r),clamp(y,h-r),clamp(z,b-r));
+    n.set(x,y,z).sub(point).normalize();
+    point.addScaledVector(n,r);
+    const u = point.x/a, v = point.z/b;
+    const dome = (1-u*u)*(1-v*v);
+    const edge = Math.min(a-Math.abs(point.x),b-Math.abs(point.z));
+    const crease = .004*Math.exp(-(((edge-.037)/.016)**2));
+    const lift = y>0 ? .025*dome-crease : .003*dome;
+    point.y += n.y*lift;
+    pos.setXYZ(i,point.x,point.y,point.z);
+    n.x += Math.abs(n.y)*.05*u*(1-v*v)/a;
+    n.z += Math.abs(n.y)*.05*v*(1-u*u)/b;
+    n.normalize();
+    normal.setXYZ(i,n.x,n.y,n.z);
+  }
+  const core = new Mesh(g,fabric);
+  core.castShadow = core.receiveShadow = true;
+  return core;
+}
+
 function cushion(box, parent, fabric, length, width, x, y, angle = 0) {
   const pad = new Group();
   pad.position.set(x, y, 0);
   pad.rotation.z = angle;
   parent.add(pad);
-  const core = box(length, .105, width, 0, 0, 0, fabric, pad, .046);
-  core.castShadow = core.receiveShadow = true;
-  const a = length / 2 - .017;
-  const b = width / 2 - .016;
-  tube(pad, [[-a+.033,0,-b],[a-.033,0,-b],[a,0,-b+.034],[a,0,b-.034],
-    [a-.033,0,b],[-a+.033,0,b],[-a,0,b-.034],[-a,0,-b+.034]], .0044, piping, true);
+  pad.add(paddedCore(length,width,.105,fabric));
+  const a = length/2, b = width/2;
+  const seam = [];
+  for(const [cx,cz,start] of [[a-.043,b-.043,0],[-a+.043,b-.043,1],[-a+.043,-b+.043,2],[a-.043,-b+.043,3]]) {
+    for(let j=0;j<=4;j++) {
+      const t = (start+j/4)*Math.PI/2;
+      seam.push([cx+.043*Math.cos(t),0,cz+.043*Math.sin(t)]);
+    }
+  }
+  tube(pad,seam,.0028,piping,true);
 }
 
 export function buildTerraceLounger({ scene, box, item, cloth, metal }) {
@@ -67,13 +102,16 @@ export function buildLoungeChair({ scene, box, item, timber, fabric }) {
   cushion(box, chair, fabric, .66, .64, 0, .45);
   const post = box(.67, .58, .055, 0, .67, -.30, timber, chair, .021);
   post.rotation.x = .15;
-  const back = box(.64, .44, .132, 0, .69, -.24, fabric, chair, .049);
-  back.rotation.x = .15;
+  const back = paddedCore(.64,.44,.132,fabric);
+  back.position.set(0,.69,-.24);
+  back.rotation.x = Math.PI/2+.15;
+  chair.add(back);
   back.castShadow = true;
   for (const x of [-.31, .31]) {
     box(.046, .30, .045, x, .182, .26, timber, chair, .010).rotation.z = -x * .24;
     box(.046, .48, .045, x, .244, -.27, timber, chair, .010).rotation.x = .17;
-    box(.050, .061, .65, x, .62, 0, timber, chair, .018).castShadow = true;
+    tube(chair,[[x,.607,-.30],[x,.636,-.18],[x,.638,.055],[x,.625,.254],[x,.61,.293]],.027,timber);
+    box(.069,.023,.41,x,.66,.045,fabric,chair,.011).rotation.x=.033;
     box(.037, .225, .042, x, .51, .245, timber, chair, .010);
   }
 }

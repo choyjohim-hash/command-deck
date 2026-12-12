@@ -14,12 +14,15 @@
   <meta property="og:image:alt" content="An industrial command deck overlooking a process plant at night.">
   <meta name="theme-color" content="#0d1622">
   <title>Joel Choy | Command Deck</title>
-  <link rel="stylesheet" href="styles.css?v=interactive-ot-diagnostics">
-  <script src="tank-model.js" defer></script>
-  <script src="telemetry.js?v=interactive-ot-diagnostics" defer></script>
+  <link rel="stylesheet" href="styles.css?v=shift1">
+  <script src="tank-model.js?v=shift1" defer></script>
+  <link rel="stylesheet" href="shift.css">
+  <script src="telemetry.js?v=shift1" defer></script>
   <script src="sections.js" defer></script>
   <script src="soundtrack.js?v=listening-room" defer></script>
-  <script src="room.js?v=plant-walk-column-bay" defer></script>
+  <link rel="stylesheet" href="campus.css">
+  <script src="campus.js" defer></script>
+  <script src="room.js?v=campus8" defer></script>
   <script src="achievements.js" defer></script>
   <script src="intro.js" defer></script>
 </head>
@@ -42,9 +45,11 @@
         <h1 id="hero-title">Can you trust<br><em>the signal?</em></h1>
         <p class="intro intro-animation"><span data-intro-copy>I study chemical engineering and build tools for understanding how physical systems behave. My work spans acoustic sensing, process control and applied machine learning.</span><span class="intro-typing" aria-hidden="true"></span></p>
         <nav class="deck-quick-links" aria-label="Portfolio shortcuts">
-          <a class="deck-primary" href="#work" data-monitor-link>View selected work <span aria-hidden="true">↗</span></a>
+          <button class="tour-entry deck-primary" type="button" data-enter-tour hidden><span data-tour-label>Explore the 3D campus</span> <span aria-hidden="true">→</span></button>
+          <a href="https://virtual-tour.imperial.ac.uk/explore/your-subject/chemical-engineering?study_level=not-sure&amp;subject_area=chemical-engineering" target="_blank" rel="noopener">Imperial’s 360° tour ↗</a>
+          <button type="button" data-shift>Operate T-101</button>
           <a href="challenge/">Try the 55% challenge</a>
-          <button class="tour-entry" type="button" data-enter-tour hidden><span data-tour-label>Enter the 3D tour</span> <span aria-hidden="true">→</span></button>
+          <button type="button" data-campus>Visit Imperial on film</button>
         </nav>
         <p class="deck-availability">Open to summer 2027 internships</p>
       </div>
@@ -58,6 +63,8 @@
           <span class="tour-mark" aria-hidden="true">JC</span>
           <div><p class="tour-name" data-room-name>Command deck</p><p class="tour-guide" data-room-guide>Choose a monitor to explore.</p></div>
         </div>
+        <button class="room-shortcut visit" data-campus>Field guide</button>
+        <button type="button" class="room-shortcut shift-chip" data-shift> T-101 </button>
         <button type="button" class="room-shortcut portfolio-return" data-exit-tour><span aria-hidden="true">←</span> Portfolio</button>
       </header>
       <div class="room-controls" hidden>
@@ -72,14 +79,16 @@
         </div>
         <div class="room-menus">
           <nav class="room-destinations" aria-label="Rooms" hidden>
-            <button type="button" class="room-shortcut" data-room-shortcut="outside">Outside</button>
+            <button type="button" class="room-shortcut" data-room-shortcut="outside">Forecourt</button>
             <button type="button" class="room-shortcut" data-room-shortcut="reception">Reception</button>
+            <button type="button" class="room-shortcut" data-room-shortcut="lab">Lab</button>
             <button type="button" class="room-shortcut" data-room-shortcut="deck" aria-current="location">Command deck</button>
             <button type="button" class="room-shortcut" data-room-shortcut="lounge">Music lounge</button>
             <button type="button" class="room-shortcut" data-room-shortcut="trophy">Trophy room</button>
             <button type="button" class="room-shortcut" data-room-shortcut="plant">Plant walk</button>
             <button type="button" class="room-shortcut" data-room-shortcut="pool">Pool terrace</button>
           </nav>
+          <button type="button" class="room-shortcut door-toggle" data-door-toggle="lab" hidden aria-pressed="false">Open lab door</button>
           <button type="button" class="room-shortcut door-toggle" data-door-toggle="reception" hidden aria-pressed="false">Open reception door</button>
           <button type="button" class="room-shortcut door-toggle" data-door-toggle="outside" hidden aria-pressed="false">Open outside door</button>
           <button type="button" class="room-shortcut door-toggle" data-door-toggle="lounge" hidden aria-pressed="false">Open lounge door</button>
@@ -203,7 +212,7 @@
     <div class="room-sections">
       <section id="telemetry" class="console" aria-labelledby="console-title" data-state="normal">
         <div class="console-header">
-          <div><p class="eyebrow">Illustrative simulation</p><h2 id="console-title">Process monitor</h2></div>
+          <div><p class="eyebrow">T-101 · Simulation</p><h2 id="console-title">Process monitor</h2></div>
           <span class="indicator" id="indicator">Live telemetry</span>
         </div>
         <dl class="tank-readouts">
@@ -212,6 +221,7 @@
           <div><dt>Reported</dt><dd><output id="tank-reported" aria-live="off">55.0%</output></dd></div>
         </dl>
         <p class="telemetry-status" id="telemetry-status" role="status">No active alarms</p>
+        <button type="button" class="room-shortcut shift-open" data-shift>Operations &amp; alarm journal ↗</button>
         <figure class="trend">
           <div class="trend-labels"><span>Tank level (%)</span><span>Last 30 seconds</span></div>
           <canvas width="620" height="194" aria-hidden="true"></canvas>
@@ -245,6 +255,7 @@
           <button type="button" data-tank-action="sensor" aria-pressed="false" data-diagnostics-hold>Hold signal</button>
         </div>
         <p class="diagnostics-instruction">Hold the signal, then change the setpoint to see the tank level move while the report stays fixed.</p>
+        <button type="button" class="room-shortcut shift-open" data-shift>Operations &amp; alarm journal ↗</button>
         <figure class="trend">
           <div class="trend-labels"><span>Setpoint <output data-diagnostics-setpoint aria-live="off">55%</output></span><span>Last 30 seconds</span></div>
           <canvas width="512" height="144" aria-hidden="true"></canvas>
@@ -413,6 +424,60 @@
         <h3>ABRSM Performance Grade 6</h3>
         <p>Passed Grade 6 flute performance. Playing the flute sparked my interest in how acoustics can reveal what’s happening in a physical system.</p>
       </article>
+    </div>
+  </dialog>
+  <dialog id="campus" aria-labelledby="campus-title">
+    <header><small>COMMAND DECK / FIELD GUIDE</small><button id="close-guide" aria-label="Close guide">Close ×</button></header>
+    <h2 id="campus-title"></h2>
+    <p id="campus-copy"></p>
+    <nav id="instruments" aria-label="Instrument notes" hidden></nav>
+    <div id="campus-film"></div>
+    <p id="campus-credit"></p>
+    <footer><a id="film-link" target="_blank" rel="noopener">Watch on YouTube ↗</a>
+    <a href="https://virtual-tour.imperial.ac.uk/explore/your-subject/chemical-engineering?study_level=not-sure&amp;subject_area=chemical-engineering" target="_blank" rel="noopener">Imperial’s 360° tour ↗</a></footer>
+    <nav id="campus-route" aria-label="Campus route"></nav>
+  </dialog>
+  <dialog id="shift" aria-labelledby="shift-name">
+    <header><div><small>COMMAND DECK / SIMULATOR</small><h2 id="shift-name">T-101 · Surge vessel</h2></div>
+      <button data-close-shift autofocus>Close ×</button></header>
+    <div class="shift-body">
+      <div class="shift-status" role="status"></div>
+      <div class="shift-grid">
+        <div class="shift-process">
+          <div class="shift-metrics"><span>Target<b id="sp"></b></span><span>Report<b id="pv"></b></span><span>Age<b id="age"></b></span></div>
+          <svg viewBox="0 0 400 162" role="img" aria-label="Local tank gauge and measured flow rates">
+            <defs><clipPath id="vessel"><rect x="147" y="15" width="106" height="130" rx="18"/></clipPath></defs>
+            <path d="M18 65 H147 M253 123 H380" stroke="#72929a" stroke-width="6"/>
+            <path d="M116 57 l13 8 -13 8 M357 115 l13 8 -13 8" fill="#bbf7ed"/>
+            <circle cx="63" cy="65" r="15" stroke="#8ad9ce" fill="#132e37"/><path d="M56 57 L72 65 56 73Z" fill="#8ad9ce"/>
+            <rect id="inventory" x="147" width="106" clip-path="url(#vessel)" fill="#226e77"/>
+            <rect x="147" y="15" width="106" height="130" rx="18" stroke="#8ad9ce" fill="none" stroke-width="2"/>
+            <path id="target-line" stroke="#e4bcff" stroke-dasharray="5 3" stroke-width="2"/>
+            <text x="16" y="22">INLET</text><text id="inlet" x="16" y="42"/>
+            <text x="279" y="83">OUTLET</text><text id="outlet" x="279" y="103"/>
+            <text x="200" y="40" text-anchor="middle">LOCAL</text><text id="local" x="200" y="126" text-anchor="middle"/>
+          </svg>
+          <div class="shift-legend">Local gauge <span>Report</span> <em>Target</em> </div>
+          <canvas aria-label="Last 30 seconds of tank data"></canvas>
+        </div>
+        <div class="shift-actions">
+          <h3>Operator controls</h3>
+          <div><button data-tank-action="lower">−5%</button><button data-tank-action="raise">+5%</button><button data-tank-action="run">Pause flow</button></div>
+          <button data-tank-action="load"></button>
+          <button data-tank-action="sensor"></button>
+          <button data-tank-action="acknowledge">Acknowledge alarms</button>
+          <button data-tank-action="inspect">Check local gauge</button>
+          <p id="shift-next"></p>
+          <button id="incident">New shift · 55% incident</button>
+          <button id="tour-route">Inspect in 3D →</button>
+        </div>
+      </div>
+      <div class="shift-tools"><h3>Shift journal</h3><div><button id="view-csv">View CSV</button> <button id="export-shift">Export CSV ↓</button></div></div>
+      <textarea hidden readonly aria-label="Shift CSV, select all to copy" id="csv-data" rows="6"></textarea>
+      <small>Elapsed · Event · Local / Report</small>
+      <ol id="shift-log"></ol>
+      <details><summary>Model and limits</summary><p>100 L tank. Inlet flow equals 5 + (target − local level) / 3.1 L/s, limited to 0–10 L/s. The outlet draws 5 or 8 L/s. Local proportional control keeps working when the display link freezes. Pausing stops both flows. The clock runs while this page is visible.</p>
+      <p>Reports older than or equal to 1.5 s trigger a stale alarm. High and low alarms use the reported level at 75% and 30%, with 2 points of hysteresis. Acknowledging records a response. Fresh measurements clear a stale alarm. Export includes the last 10 minutes of samples and up to 250 events in this tab. Starting an incident resets this shift.</p></details>
     </div>
   </dialog>
 </body>

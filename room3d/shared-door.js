@@ -1,4 +1,4 @@
-import { Group, MeshBasicMaterial } from "three";
+import { Group, Mesh, MeshStandardMaterial, TubeGeometry, CatmullRomCurve3, Vector3, CylinderGeometry } from "three";
 
 export function buildSharedDoor({ scene, box, interactables, id, x = 0, z, angle = 0, widthScale = 1, panels, steel, rib, glass }) {
   const frame = new Group();
@@ -6,7 +6,12 @@ export function buildSharedDoor({ scene, box, interactables, id, x = 0, z, angle
   frame.rotation.y = angle;
   frame.scale.x = widthScale;
   scene.add(frame);
-  const glow = new MeshBasicMaterial({ color: 0x8dd5c5 });
+  const glow = new MeshStandardMaterial({color:0x659583,emissive:0x508c7f,metalness:.24,roughness:.32});
+  const seal = new MeshStandardMaterial({color:0x191c1d,roughness:.72});
+  const pullPath = new CatmullRomCurve3([[0,-.296,.108],[0,-.296,.165],[0,-.285,.195],
+    [0,-.254,.209],[0,.254,.209],[0,.285,.195],[0,.296,.165],[0,.296,.108]].map(p=>new Vector3(...p)));
+  const grip = new TubeGeometry(pullPath,38,.022,16);
+  const collar = new CylinderGeometry(.042,.045,.024,24);
   box(5.08, 0.008, 0.26, 0, 0.008, 0, steel, frame, 0.003);
   for (const face of [-1, 1]) box(4.95, 0.003, 0.018, 0, 0.013, face * 0.099, rib, frame);
   const leaves = [-1, 1].map((side) => {
@@ -27,11 +32,23 @@ export function buildSharedDoor({ scene, box, interactables, id, x = 0, z, angle
     }
     for (const face of [-1, 1]) {
       if (!glass) box(2.22, 2.78, 0.035, 0, 0, face * 0.079, rib, leaf, 0.014);
-      box(0.24, 0.76, 0.025, -side * 0.96, -0.02, face * 0.105, panels, leaf, 0.017);
-      const handle = box(0.13, 0.63, 0.142, -side * 0.96, -0.02, face * 0.145, steel, leaf, 0.034);
+      const cx=-side*.96;
+      box(.14,.73,.019,cx,-.02,face*.105,panels,leaf,.009);
+      for(const dy of [-.296,.296]){
+        const foot=new Mesh(collar,steel);
+        foot.rotation.x=face*Math.PI/2;
+        foot.position.set(cx,dy-.02,face*.124);
+        leaf.add(foot);
+      }
+      const handle=new Mesh(grip,steel);
+      handle.position.set(cx,-.02,0);
+      handle.rotation.y=face<0?Math.PI:0;
+      handle.castShadow=handle.receiveShadow=true;
+      leaf.add(handle);
       handle.userData.door = id;
       interactables.push(handle);
-      box(0.039, 2.87, 0.022, -side * 1.103, 0, face * 0.091, glow, leaf);
+      box(.026,3.30,.018,-side*1.24,0,face*.074,seal,leaf,.004);
+      box(.013,2.87,.012,-side*1.103,0,face*.102,glow,leaf,.004);
     }
     return { side, leaf };
   });

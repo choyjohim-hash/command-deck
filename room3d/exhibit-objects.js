@@ -53,7 +53,7 @@ export function addExhibitObject({ id, pedestal, box, texture }) {
       ctx.fillText(detail, 28, 162, w - 56);
       ctx.fillRect(28, 205, w - 56, 4);
     });
-    return mesh(new PlaneGeometry(width, height), new MeshStandardMaterial({ map, roughness: .75 }), x, y, z);
+    return mesh(new PlaneGeometry(width, height), new MeshStandardMaterial({ map, emissiveMap:map, emissiveIntensity:.36,emissive:0xfff5e9,roughness:.78 }), x, y, z);
   };
 
   if (id === "echo") {
@@ -117,7 +117,10 @@ export function addExhibitObject({ id, pedestal, box, texture }) {
     }
     part(.09, .022, .073, -.33, .226, -.04, steel, .009);
     cylinder(.023, .008, -.33, .239, -.036, rubber, "y");
-    const folio = print("ABRSM Grade 6", "FLUTE PERFORMANCE", .54, .255, 0, .175, .165, false);
-    folio.rotation.x = -.54;
+    const stand=part(.432,.139,.011,.03,.079,.222,brass,.004);
+    stand.rotation.x=-.70;
+    const folio = print("ABRSM Grade 6", "FLUTE PERFORMANCE", .419, .128, .03, .084, .228, false);
+    folio.rotation.x = -.70;
+    for(const x of [-.135,.19])part(.018,.065,.076,x,.036,.222,rubber);
   }
 }

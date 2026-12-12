@@ -1,3 +1,5 @@
+import { linearLight } from "./luminaires.js";
+import { gallery,finish } from "./campus-detail.js";
 import { Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry } from "three";
 import { installAreaLight, installShadowLight } from "./architectural-lighting.js";
 import { buildExhibitCase } from "./museum-furniture.js";
@@ -41,7 +43,8 @@ export function buildTrophyRoom({ scene, box, lamp, texture, pbr, interactables 
   const veneer = pbr("walnut", {
     color: 0xa18367, roughnessRange: [0.40, 0.70], relief: 0.27, clearcoat: 0.17, clearcoatRoughness: 0.39
   });
-  const frame = body(0xc5a677, 0.34, 0.76);
+  gallery(room);
+  const frame = finish(2);
   const glow = new MeshBasicMaterial({ color: 0xffd599, toneMapped: false });
   const cyan = new MeshBasicMaterial({ color: 0xa0c4cc, toneMapped: false });
   lamp(0xf0e8da, 20, 13.6, 3.48, 5.7, 7.5);
@@ -79,7 +82,7 @@ export function buildTrophyRoom({ scene, box, lamp, texture, pbr, interactables 
   room.add(returnSign);
   for (const z of [1.52, 4.05, 6.52]) {
     box(8.8, 0.20, 0.34, 0, 4.05, z, slate, room, 0.035);
-    box(5.85, 0.032, 0.048, 0, 3.94, z, glow, room);
+    linearLight(room,0,3.925,z,5.85,.064);
     const x = trophyRoom.threshold + z;
     if (z !== 1.52) installAreaLight(scene, [x, 3.89, trophyRoom.center], [x, 0, trophyRoom.center],
       [0.18, 5.85], 0xffe3c4, z === 4.05 ? 7 : 9);
@@ -101,6 +104,8 @@ export function buildTrophyRoom({ scene, box, lamp, texture, pbr, interactables 
     room.add(pedestal);
     buildExhibitCase({ box, parent: pedestal, veneer, frame, base: slate, fabric, light: glow });
     addExhibitObject({ id: exhibit.id, pedestal, box, texture });
+    installAreaLight(scene,[placement.x-.36,2.015,placement.z],[placement.x,1.46,placement.z],
+      [.98,.061],0xffe3c3,9.5);
     const sign = plaque(texture, exhibit.label, exhibit.category, 1.54, 0.46);
     sign.position.set(0, 0.95, 0.505);
     pedestal.add(sign);
@@ -124,5 +129,7 @@ function plaque(texture, title, subtitle, width, height) {
     ctx.font = "29px monospace";
     ctx.fillText(subtitle, w / 2, 155, w - 58);
   });
-  return new Mesh(new PlaneGeometry(width, height), new MeshBasicMaterial({ map, toneMapped: false }));
+  return new Mesh(new PlaneGeometry(width, height),new MeshStandardMaterial({
+    map,emissiveMap:map,emissive:0xffffff,emissiveIntensity:.54,roughness:.48,metalness:.18
+  }));
 }
