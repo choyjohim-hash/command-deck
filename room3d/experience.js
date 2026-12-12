@@ -114,12 +114,13 @@ export function startExperience() {
   let transferring = false;
   let dirty = true;
   const film = typeof CINEMA !== 'undefined' && CINEMA;
-  const setProbe = film ? roomReflections(scene,()=>{dirty=true;}) : null;
+
   if(film){
     finishCampus({scene,deckScene,receptionScene,entranceScene,plantScene,annexes},()=>{dirty=true});
     renderer.toneMappingExposure=1.28;
   }
   installLightField(scene,renderer,()=>{dirty=true;});
+  const setProbe = film ? roomReflections(scene,()=>{dirty=true;}) : null;
   const receptionist = installReceptionist(receptionScene, () => { dirty = true; });
   let previousTime = 0;
   let previousWaterFrame = 0;

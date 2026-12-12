@@ -5,11 +5,11 @@ import {finishCampus} from "./cinema.js";
 import {installLightField} from "./light-field.js";
 RectAreaLightUniformsLib.init();
 const r=new WebGLRenderer({preserveDrawingBuffer:true});
-r.setSize(768,384);
+r.setSize(1536,768);
 document.body.style.margin=0;document.body.appendChild(r.domElement);
 const world=createRoom(()=>{}),{scene,deckScene,receptionScene,entranceScene,plantScene,workshopSky,annexes}=world;
 finishCampus(world,()=>{});installLightField(scene,r,()=>{});
-const rt=new WebGLCubeRenderTarget(192),cam=new CubeCamera(.06,92,rt);
+const rt=new WebGLCubeRenderTarget(384),cam=new CubeCamera(.06,92,rt);
 const shell=new Scene(),photo=new OrthographicCamera(-1,1,1,-1,.1,2);photo.position.z=1;
 shell.add(new Mesh(new PlaneGeometry(2,2),new ShaderMaterial({
  uniforms:{cube:{value:rt.texture}},
@@ -21,14 +21,14 @@ shell.add(new Mesh(new PlaneGeometry(2,2),new ShaderMaterial({
  #include <colorspace_fragment>
  }`
 })));
-const locations={outside:[-4.65,1.61,-22],reception:[-5.7,1.56,-12.4],lab:[3.7,1.58,-12.8],deck:[3.86,1.72,-2.1],plant:[13.8,1.8,-3.8],lounge:[0,1.55,13.3],trophy:[10.2,1.55,5.7],pool:[-10,1.5,5.7]};
+import {rooms} from './parallax.js';
 window.capture=room=>{
  deckScene.visible=['deck','plant','trophy'].includes(room);
  receptionScene.visible=['reception','lab','outside'].includes(room);
  entranceScene.visible=room==='outside';plantScene.visible=room==='deck'||room==='plant';
  for(const [id,g] of Object.entries(annexes))g.visible=id===room;
  workshopSky.visible=['pool','outside'].includes(room);
- cam.position.set(...locations[room]);
+ cam.position.set(...rooms[room][0]);
  cam.update(r,scene);r.render(shell,photo);
  return r.domElement.toDataURL('image/webp',.94);
 }

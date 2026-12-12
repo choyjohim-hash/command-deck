@@ -318,7 +318,7 @@ el.onpointerup=e=>{
  if(drag&&drag[2]<6){
    const ray=new T.Raycaster();ray.setFromCamera({x:2*e.clientX/innerWidth-1,y:1-2*e.clientY/innerHeight},camera);
    const hit=ray.intersectObjects([exit,plaque,...screens])[0];
-   if(hit && (hit.object===exit||hit.object===plaque))location.href=typeof CINEMA !== "undefined" && CINEMA ? "cinema.html":"../";
+   if(hit && (hit.object===exit||hit.object===plaque))location.href=typeof CINEMA !== "undefined" && CINEMA ? new URL("cinema.html",document.baseURI).href:"../";
    else if(hit && (inspecting || camera.position.z> -1.99))inspect(hit.object);
  }
  drag=null;
@@ -338,7 +338,7 @@ function animate(now){
 }
 if(typeof CINEMA !== 'undefined' && CINEMA){
   finishStudy(scene,refresh);
-  const updateProbe=roomReflections(scene,()=>{updateProbe('deck');refresh()});
+  const updateProbe=roomReflections(scene,()=>{updateProbe('deck');refresh()},true);
   updateProbe('deck');
   scene.environmentIntensity=.36;
 }

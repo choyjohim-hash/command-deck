@@ -1,3 +1,5 @@
+import {localSpecular} from './parallax.js';
+import {BufferGeometry,Float32BufferAttribute,Color} from 'three';
 import { Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, TextureLoader, DoubleSide, EquirectangularReflectionMapping } from 'three';
 import {parts} from './campus-detail.js';
 
@@ -20,8 +22,41 @@ function border(parent,leaves,x,y,z,yaw,w,h){
   const side=i-1;
   const panel=surface(parent,leaves,w*(1-Math.abs(side)*.24),h*(1-.14*i),
     x+.13*side*Math.sin(yaw),y+h*(.36-i*.06),z+.13*side*Math.cos(yaw),yaw+side*.23);
+  // Curve the inner foliage around the planting bed.
+  panel.geometry.dispose();
+  const g=panel.geometry=new PlaneGeometry(w*(1-.24*Math.abs(side)),h*(1-.14*i),20,6);
+  const v=g.attributes.position;
+  for(let k=0;k<v.count;k++){
+   const a=v.getX(k),b=v.getY(k);
+   v.setZ(k,.12*Math.sin(a*4+i*2+b)+.05*Math.cos(9*a-3*b)-.13*a*a);
+  }
   if(i===1)panel.scale.x=-1;
  }
+ // Narrow arching foreground leaves give the bed a real silhouette from the side.
+ let seed=Math.floor(Math.abs(x*173+z*851));
+ const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+ const pos=[],rgb=[],idx=[];
+ for(let j=0;j<18;j++){
+  const cx=(rand()-.5)*w*.88,cz=(rand()-.5)*.48;
+  for(let k=0;k<21;k++){
+   const a=rand()*6.283,dx=Math.cos(a),dz=Math.sin(a),length=h*(.21+.58*rand()),spread=.08+.32*rand();
+   const width=.009+.019*rand(),c=new Color().setHSL(.18+.1*rand(),.31+.17*rand(),.18+.17*rand());
+   for(let n=0;n<=5;n++){
+    const t=n/5,r=spread*t*t,d=width*(1-t*t),b=pos.length/3;
+    for(const side of [-1,1]){
+     pos.push(cx+dx*r+side*dz*d,length*t*(1-.42*t),cz+dz*r-side*dx*d);
+     rgb.push(c.r*(.16+t),c.g*(.16+t),c.b*(.16+t));
+    }
+    if(n)idx.push(b-2,b-1,b,b,b-1,b+1);
+   }
+  }
+ }
+ const blades=new BufferGeometry();
+ blades.setAttribute('position',new Float32BufferAttribute(pos,3));
+ blades.setAttribute('color',new Float32BufferAttribute(rgb,3));
+ blades.setIndex(idx);blades.computeVertexNormals();
+ const clump=new Mesh(blades,new MeshStandardMaterial({vertexColors:true,roughness:.66,side:DoubleSide}));
+ clump.position.set(x,y,z);clump.rotation.y=yaw;parent.add(clump);
 }
 function maps(redraw){
  const loader=new TextureLoader();
@@ -111,7 +146,8 @@ export function finishStudy(scene,redraw){
 }
 // Probes are baked linear-light cubemaps stored as sRGB equirectangular images.
 // Three filters them into roughness levels on first use. Keep the immediate neighbourhood cached.
-export function roomReflections(scene,redraw){
+export function roomReflections(scene,redraw,study=false){
+ const correct=localSpecular(scene,study);
  const loader=new TextureLoader(),cache=new Map();
  let current='',disposed=false;
  const gains={deck:1.3,reception:1.22,lab:.86,plant:1.46,pool:1.04,outside:1.12,lounge:1.31,trophy:1.24};
@@ -125,6 +161,7 @@ export function roomReflections(scene,redraw){
   }
   const t=cache.get(id);
   if(!t.image)return;
+  if(scene.environment!==t)correct(id);
   scene.environment=t;scene.environmentIntensity=gains[id];
   cache.delete(id);cache.set(id,t);
   while(cache.size>3){

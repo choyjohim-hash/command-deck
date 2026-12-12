@@ -4,7 +4,7 @@ Run `node room3d/build-cinema.mjs` from the portfolio root with the existing dis
 
 ## Reflections
 
-To refresh the eight room environments after layout changes, run `node room3d/bake-cinema.cjs` with Chrome and Playwright installed. Set PLAYWRIGHT_PATH to the Playwright module directory if it is outside the project. Requests are served from local dist files by Playwright. The script bundles room3d/probe-source.js and writes dist/materials/probes/*.webp. These are fixed captures and cannot show every moving reflected object. The suite shares the deck environment. Some foliage and distant scenery are image layers.
+To refresh the eight room environments after layout changes, run `node room3d/bake-cinema.cjs` with Chrome and Playwright installed. Set PLAYWRIGHT_PATH to the Playwright module directory if it is outside the project. Requests are served from local dist files by Playwright. The script bundles room3d/probe-source.js and writes dist/materials/probes/*.webp. Each 1536 × 768 image covers the whole sphere. On glossy surfaces, parallax.js intersects the reflected sightline with the approximate room boundary and samples from the original capture position. Rough surfaces gradually revert to ordinary filtered environment lighting. These are fixed captures and cannot show every moving reflected object. The suite shares the deck environment. Some foliage and distant scenery are image layers.
 
 ## Generated material assets
 
