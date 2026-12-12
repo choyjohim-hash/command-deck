@@ -1,3 +1,4 @@
+import {plate} from './installed-art.js';
 import { linearLight } from "./luminaires.js";
 import { gallery,finish } from "./campus-detail.js";
 import { Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry } from "three";
@@ -116,6 +117,7 @@ export function buildTrophyRoom({ scene, box, lamp, texture, pbr, interactables 
 }
 
 function plaque(texture, title, subtitle, width, height) {
+  if(typeof CINEMA!=='undefined'&&CINEMA)return plate(width,height,title,subtitle);
   const map = texture(768, 210, (ctx, w, h) => {
     ctx.fillStyle = "#101b27";
     ctx.fillRect(0, 0, w, h);

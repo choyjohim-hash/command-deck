@@ -4,16 +4,25 @@ import {createRequire} from 'node:module';
 import {readFileSync,existsSync,writeFileSync} from 'node:fs';
 const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH || 'playwright');
 const code=(await build({stdin:{contents:`
+import {finishCampus} from './cinema.js';
 import {createRoom} from './space.js';
 import {Matrix4,Vector3,LoadingManager,DefaultLoadingManager} from 'three';
 window.extract=async()=>{
  const loaded=new Promise(resolve=>DefaultLoadingManager.onLoad=resolve);
- const {scene,doors,flute}=createRoom(()=>{});
+ const campus=createRoom(()=>{}),{scene,doors,flute}=campus;
+ if(${!!process.argv[3]})finishCampus(campus,()=>{});
  await loaded;
  for(const door of Object.values(doors))door.setProgress(1);
  scene.updateMatrixWorld(true);
  const pos=new Vector3(),mat=new Matrix4();
  let vertices=[];
+ window.emitters=[];
+ scene.traverse(o=>{
+   if(o.isPointLight||o.isRectAreaLight||o.isSpotLight){
+     const p=o.getWorldPosition(new Vector3());
+     window.emitters.push([...p.toArray(),...o.color.toArray(),o.intensity,o.width||0,o.height||0]);
+   }
+ });
  scene.traverse(o=>{
   if(!o.isMesh||!o.visible||o.isReflector||o.userData.outdoorSky||o===flute)return;
   const materials=[o.material].flat();
@@ -43,6 +52,7 @@ try{
  await page.addScriptTag({content:code});
  const bytes=await page.evaluate(()=>window.extract());
  console.log('Geometry bytes',bytes);
+ if(process.argv[3])writeFileSync(process.argv[3],JSON.stringify(await page.evaluate(()=>window.emitters)));
  for(let i=0;i<bytes;i+=1500000){
   const data=await page.evaluate(i=>{
    const arr=new Uint8Array(window.tris.buffer,i,Math.min(1500000,window.tris.byteLength-i));

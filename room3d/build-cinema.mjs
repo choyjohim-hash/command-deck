@@ -12,3 +12,5 @@ save('cinema.html',load('index.html').replace(/src="room\.js[^"]*"/,'src="cinema
  .replace('          <a href="https://virtual-tour','          <a href="deck-world/cinema.html">Walk the operator room</a>\n          <a href="https://virtual-tour'));
 save('deck-world/cinema.html',load('deck-world/index.html').replace('deck-world/world.js','deck-world/cinema.js')
  .replace('href="./">Full tour','href="cinema.html">Full campus').replace('Walkable study','Operations suite'));
+
+await build({...config,entryPoints:['room3d/stereo/view.js'],outfile:'dist/deck-world/stereo/view.js'});

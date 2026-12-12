@@ -1,4 +1,7 @@
-import {finishStudy,roomReflections} from './cinema.js';
+import {plate,wallType} from './installed-art.js';
+import {detailSuite} from './suite-detail.js';
+import {localSpecular} from './parallax.js';
+import {finishStudy} from './cinema.js';
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {Reflector} from 'three/addons/objects/Reflector.js';
@@ -126,8 +129,8 @@ function light(x,y,z,color,intensity,range){
  const l=new T.PointLight(color,intensity,range);l.position.set(x,y,z);scene.add(l);return l;
 }
 for(const x of [-3,0,3]){
- const l=light(x,2.81,-.51,0xffd4a6,6,6);
- light(x,1.48,-1.78,0x55e6ff,1.2,2.1);
+ const l=light(x,2.81,-.51,0xffd4a6,typeof CINEMA!=="undefined"&&CINEMA?3.2:6,6);
+ light(x,1.48,-1.78,0x55e6ff,typeof CINEMA!=="undefined"&&CINEMA?.36:1.2,2.1);
 }
 const key=new T.DirectionalLight(0xffedcb,1.16);key.position.set(-3,7,-4);key.castShadow=true;
 Object.assign(key.shadow.camera,{left:-7,right:7,top:6,bottom:-6,near:.5,far:18});
@@ -207,6 +210,14 @@ for(const s of [-1,1]){
  box(.04,2.5,.05,s*.74,1.25,3.85,steel);
 }
 function sign(text,x,y,z,w,yaw){
+ if(typeof CINEMA!=='undefined'&&CINEMA){
+   if(yaw===half){
+    const wall=new T.Group();wall.position.set(x,y,z);wall.rotation.y=yaw;scene.add(wall);
+    wallType(wall,'PROCESS CONTROL',2.75);return wall;
+   }
+   const marker=plate(w,.24,'CAMPUS  /  FULL TOUR');marker.position.set(x,y,z);
+   marker.rotation.y=yaw;scene.add(marker);return marker;
+ }
  const t=texture(1600,150,(c,w,h)=>{
   c.fillStyle='#191c1d';c.fillRect(0,0,w,h);c.fillStyle='#ffdb9c';c.textAlign='center';
   c.font='500 74px Consolas,monospace';c.fillText(text,w/2,101);
@@ -317,7 +328,7 @@ el.onpointercancel=()=>drag=null;
 el.onpointerup=e=>{
  if(drag&&drag[2]<6){
    const ray=new T.Raycaster();ray.setFromCamera({x:2*e.clientX/innerWidth-1,y:1-2*e.clientY/innerHeight},camera);
-   const hit=ray.intersectObjects([exit,plaque,...screens])[0];
+   const hit=ray.intersectObjects([exit,plaque,...screens],false)[0];
    if(hit && (hit.object===exit||hit.object===plaque))location.href=typeof CINEMA !== "undefined" && CINEMA ? new URL("cinema.html",document.baseURI).href:"../";
    else if(hit && (inspecting || camera.position.z> -1.99))inspect(hit.object);
  }
@@ -338,8 +349,22 @@ function animate(now){
 }
 if(typeof CINEMA !== 'undefined' && CINEMA){
   finishStudy(scene,refresh);
-  const updateProbe=roomReflections(scene,()=>{updateProbe('deck');refresh()},true);
-  updateProbe('deck');
-  scene.environmentIntensity=.36;
+  detailSuite(scene,desk,photo,screens);
+  if(typeof CAPTURE==="undefined"){
+    const angles=innerWidth<680?[0]:[0,-3,3];
+    Promise.all(angles.map(x=>loader.loadAsync('materials/probes/suite'+x+'.webp'))).then(images=>{
+      const generator=new T.PMREMGenerator(renderer);
+      const filtered=images.map(t=>{
+        t.colorSpace=T.SRGBColorSpace;
+        const target=generator.fromEquirectangular(t);
+        t.dispose();return target.texture;
+      });
+      generator.dispose();
+      scene.environment=filtered[0];
+      scene.environmentIntensity=1.07;
+      localSpecular(scene,true,filtered.length===3?filtered.slice(1):null)('deck');
+      refresh();
+    }).catch(err=>console.warn('Suite lighting fallback',err));
+  }
 }
 refresh();panel();animate(prev);$('#message').hidden=true;

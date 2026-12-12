@@ -3,6 +3,10 @@ import {Data3DTexture,RepeatWrapping,LinearFilter,RedFormat,TextureLoader} from 
 // Bake coordinates are shared with bake-light.py. Static room-scale visibility
 // complements screen-space AO, which only sees the current camera's depth.
 export function installLightField(scene,renderer,redraw){
+  const film=typeof CINEMA!=='undefined'&&CINEMA;
+  const bounced=new Data3DTexture(new Uint8Array([0,0,0,255]),1,1,1);
+  bounced.minFilter=bounced.magFilter=LinearFilter;
+  bounced.needsUpdate=true;
   const volume=new Data3DTexture(new Uint8Array([255]),1,1,1);
   volume.format=RedFormat;
   volume.minFilter=volume.magFilter=LinearFilter;
@@ -43,6 +47,7 @@ export function installLightField(scene,renderer,redraw){
           roughnessFactor=clamp(roughnessFactor+detail*finishNoise.x*.24,.09,1.);
         `);
       }
+      if(film)shader.uniforms.bouncedLight={value:bounced};
       shader.uniforms.visibilityField={value:volume};
       shader.uniforms.floorTransfer={value:floor};
       shader.vertexShader='varying vec3 fieldPosition;\n'+shader.vertexShader.replace('#include <project_vertex>',`
@@ -54,6 +59,7 @@ export function installLightField(scene,renderer,redraw){
         fieldPosition=(modelMatrix*fieldP).xyz;`);
       shader.fragmentShader=`varying vec3 fieldPosition;
         uniform highp sampler3D visibilityField;
+        ${film?'uniform highp sampler3D bouncedLight;':''}
         uniform sampler2D floorTransfer;
         `+shader.fragmentShader.replace('#include <opaque_fragment>',`
         vec3 Nfield=inverseTransformDirection(normal,viewMatrix);
@@ -71,7 +77,10 @@ export function installLightField(scene,renderer,redraw){
         float floorFacing = max(0.,-Nfield.y);
         float bounce = floorFacing*exp(-max(0.,fieldPosition.y)*.72)*access;
         outgoingLight = max(vec3(0.),outgoingLight-indirect*(1.-occlusion));
-        outgoingLight += reflectedLight.indirectDiffuse*vec3(.22,.135,.076)*bounce;
+        ${film?`
+        vec3 energy=texture(bouncedLight,probe).rgb;
+        outgoingLight += energy * material.diffuseColor * (.31+.14*floorFacing) * access;
+        `:'outgoingLight += reflectedLight.indirectDiffuse*vec3(.22,.135,.076)*bounce;'}
         outgoingLight *= mix(.62,1.,occlusion);
         #include <opaque_fragment>`);
     };
@@ -79,6 +88,21 @@ export function installLightField(scene,renderer,redraw){
   scene.traverse(o=>{if(o.isMesh) [o.material].flat().forEach(apply)});
   const gl=renderer.getContext();
   if(gl.getParameter(gl.MAX_3D_TEXTURE_SIZE)<480)return;
+  if(film)fetch('materials/campus-bounce.gz').then(async response=>{
+    if(!response.ok)throw Error('Missing bounce bake');
+    let bytes=new Uint8Array(await response.arrayBuffer());
+    if(bytes[0]===31&&bytes[1]===139){
+      const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+      bytes=new Uint8Array(await new Response(stream).arrayBuffer());
+    }
+    if(bytes.length!==168*32*192*3)throw Error('Invalid bounce field');
+    const data=new Uint8Array(168*32*192*4);
+    for(let i=0,j=0;i<bytes.length;i+=3,j+=4){
+      data[j]=bytes[i];data[j+1]=bytes[i+1];data[j+2]=bytes[i+2];data[j+3]=255;
+    }
+    bounced.dispose();bounced.image={data,width:168,height:32,depth:192};
+    bounced.needsUpdate=true;redraw();
+  }).catch(e=>console.warn('Bounced lighting unavailable',e));
   fetch('materials/campus-visibility.gz').then(async response=>{
     if(!response.ok)throw Error('Missing visibility field');
     let bytes=new Uint8Array(await response.arrayBuffer());

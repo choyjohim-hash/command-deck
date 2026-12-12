@@ -1,3 +1,4 @@
+import {plate} from './installed-art.js';
 import { entryTrim } from "./close-detail.js";
 import { linearLight, emitter } from "./luminaires.js";
 import { DoubleSide, Float32BufferAttribute, InstancedMesh, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PlaneGeometry } from "three";
@@ -104,6 +105,10 @@ export function buildWorkshopEntrance({ scene, box, lamp, pbr, texture }) {
   }
   const backing=box(4.97,.62,.038,center,3.78,threshold-.215,steel,scene,.014);
   backing.receiveShadow=true;
+  if(typeof CINEMA!=='undefined'&&CINEMA){
+    const front=plate(4.9,.55,'PROCESS RESEARCH CAMPUS');
+    front.position.set(center,3.78,threshold-.25);front.rotation.y=Math.PI;scene.add(front);return;
+  }
   const plaque = new Mesh(new PlaneGeometry(4.9, .55), new MeshStandardMaterial({
     map: texture(1960, 220, (ctx, w, h) => {
       ctx.scale(2,2);

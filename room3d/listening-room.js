@@ -1,3 +1,4 @@
+import {textile as hangBanner,glazing,plate} from './installed-art.js';
 import { loungeObjects } from "./close-detail.js";
 import { linearLight, emitter } from "./luminaires.js";
 import { monitors } from "./campus-detail.js";
@@ -108,11 +109,13 @@ export function buildListeningRoom({ scene, box, lamp, texture, photograph, pbr,
     return new MeshStandardMaterial({map,roughness:.68,metalness:0,emissiveMap:map,
       emissive:0xffffff,emissiveIntensity:.13});
   }
-  label(faceRoom(0, 4.31, 18.14), "THE LISTENING ROOM", 3.6, 0.29, 0, 0, 0);
+  if(typeof CINEMA!=='undefined'&&CINEMA)faceRoom(0,4.31,18.14).add(plate(3.6,.29,'THE LISTENING ROOM'));
+  else label(faceRoom(0, 4.31, 18.14), "THE LISTENING ROOM", 3.6, 0.29, 0, 0, 0);
   const exit = new Group();
   exit.position.set(0, 3.71, 9.46);
   scene.add(exit);
-  label(exit, "CONTROL LAB", 2.2, 0.28, 0, 0, 0, "#f7d6ab");
+  if(typeof CINEMA!=='undefined'&&CINEMA)exit.add(plate(2.2,.28,'COMMAND DECK'));
+  else label(exit, "CONTROL LAB" , 2.2, 0.28, 0, 0, 0, "#f7d6ab");
 
   for (const { x, photo, name, aspect } of [
     { x: 2.04, photo: "iu-poster.jpg", name: "IU", aspect: 391 / 502 },
@@ -127,6 +130,7 @@ export function buildListeningRoom({ scene, box, lamp, texture, photograph, pbr,
       printFinish(photograph(photo)));
     print.position.set(0, 0.119, 0.106);
     frame.add(print);
+    if(typeof CINEMA!=='undefined'&&CINEMA)glazing(frame,1.795,2.31,.126);
     label(frame, name, 1.57, 0.29, 0, -0.86, 0.11);
     for(const dx of [-.51,.51]) box(.022,.023,.32,dx,1.32,.16,charcoal,frame,.005);
     linearLight(frame,0,1.28,.32,1.32,.083,false,0xffd3a7,4.3);
@@ -140,6 +144,7 @@ export function buildListeningRoom({ scene, box, lamp, texture, photograph, pbr,
     const print = new Mesh(new PlaneGeometry(width, height), printFinish(map));
     print.position.z = 0.089;
     frame.add(print);
+    if(typeof CINEMA!=='undefined'&&CINEMA)glazing(frame,width,height,.105);
   }
 
   for (const { x, file, aspect, title } of [
@@ -148,6 +153,7 @@ export function buildListeningRoom({ scene, box, lamp, texture, photograph, pbr,
   ]) {
     const poster = faceRoom(x, 2.91, 18.13);
     galleryPrint(poster, photograph(file), aspect, 1.58);
+    if(typeof CINEMA!=='undefined'&&CINEMA){const badge=plate(1.52,.16,title);badge.position.set(0,-.94,.089);poster.add(badge);continue;}
     label(poster, title, 1.52, 0.15, 0, -0.93, 0.085, "#f7d6ab");
   }
 
@@ -159,6 +165,7 @@ export function buildListeningRoom({ scene, box, lamp, texture, photograph, pbr,
     frame.position.set(side * 5.71, 2.52, 13.94);
     frame.rotation.y = -side * Math.PI / 2;
     scene.add(frame);
+    if(typeof CINEMA!=='undefined'&&CINEMA){hangBanner(frame,title,artist,side);continue;}
     const print = texture(660, 880, (c, w, h) => {
       c.fillStyle = background;
       c.fillRect(0, 0, w, h);

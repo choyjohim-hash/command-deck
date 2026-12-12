@@ -1,3 +1,4 @@
+import {plate} from './installed-art.js';
 import { linearLight, emitter } from "./luminaires.js";
 import { concierge,finish } from "./campus-detail.js";
 import { CylinderGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, TorusGeometry } from "three";
@@ -153,6 +154,11 @@ export function buildReception({ scene, box, lamp, texture, pbr }) {
   solid(.16, .014, .20, sideX - .128, .582, sideZ + .102, frame, .004).rotation.y = .10;
 
   function sign(w, h, x, y, z, angle, draw) {
+    if(typeof CINEMA!=='undefined'&&CINEMA&&w>2){
+      const board=plate(w,h,({2.92:'01  INSTRUMENTATION LAB',2.64:'RECEPTION',3.15:'OUTSIDE',3.65:'COMMAND DECK'})[w]);
+      board.position.set(x+.03*Math.sin(angle),y,z+.03*Math.cos(angle));
+      board.rotation.y=angle;scene.add(board);return;
+    }
     box(w + 0.04, h + 0.04, 0.038, x, y, z, frame, scene, 0.009).rotation.y = angle;
     const face = texture(1536, Math.round(1536*h/w), (ctx,width,height)=>{
       ctx.scale(width/940,width/940);

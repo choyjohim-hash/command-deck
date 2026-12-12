@@ -11,9 +11,10 @@ export const rooms={
  trophy:[[10.2,1.55,5.7],[7.9,0,1],[16.7,4.4,10.4]],
  pool:[[-10,1.5,5.7],[-21,-2,0],[-7.9,7,11]]
 };
-export function localSpecular(scene,study){
+export function localSpecular(scene,study,sides){
  const uniforms={captureAt:{value:new Vector3()},boundsMin:{value:new Vector3()},boundsMax:{value:new Vector3()}};
- const block=ShaderChunk.envmap_physical_pars_fragment.replace(
+ if(sides)Object.assign(uniforms,{westMap:{value:sides[0]},eastMap:{value:sides[1]}});
+ let block=ShaderChunk.envmap_physical_pars_fragment.replace(
  'reflectVec = inverseTransformDirection( reflectVec, viewMatrix );',`
  reflectVec = inverseTransformDirection( reflectVec, viewMatrix );
  vec3 pos = cameraPosition - vViewPosition * mat3(viewMatrix);
@@ -25,6 +26,14 @@ export function localSpecular(scene,study){
  vec3 hit = pos + reflectVec*min(t.x,min(t.y,t.z));
  reflectVec = normalize(mix(reflectVec,normalize(hit-captureAt),weight));
  `);
+ if(sides){
+  block='uniform sampler2D westMap,eastMap;\n'+block.replace('return envMapColor.rgb * envMapIntensity;',`
+    vec3 other = normalize(hit-captureAt-vec3(sign(pos.x)*3.,0.,0.));
+    vec3 side = pos.x<0. ? textureCubeUV(westMap,other,roughness).rgb
+                        : textureCubeUV(eastMap,other,roughness).rgb;
+    return mix(envMapColor.rgb,side,weight*smoothstep(.18,3.05,abs(pos.x)))*envMapIntensity;
+  `);
+ }
  const seen=new WeakSet();
  scene.traverse(obj=>{
   if(!obj.isMesh)return;
@@ -32,7 +41,7 @@ export function localSpecular(scene,study){
    if(!m?.isMeshStandardMaterial||m.envMap||seen.has(m)||m.roughness>.68&&!m.clearcoat)continue;
    seen.add(m);
    const old=m.onBeforeCompile,key=m.customProgramCacheKey();
-   m.customProgramCacheKey=()=>key+'-box-v1';
+   m.customProgramCacheKey=()=>key+(sides?'-suite3':'-box-v1');
    m.onBeforeCompile=function(s,r){
     old.call(this,s,r);
     Object.assign(s.uniforms,uniforms);
@@ -43,7 +52,7 @@ export function localSpecular(scene,study){
   }
  });
  return id=>{
-  const [at,low,high]=study?[[0,1.65,0],[-6,0,-3.6],[6,4,4.5]]:rooms[id];
+  const [at,low,high]=study?[[0,1.65,0],[-6,0,-4],[6,3.6,4]]:rooms[id];
   uniforms.captureAt.value.set(...at);
   uniforms.boundsMin.value.set(...low);
   uniforms.boundsMax.value.set(...high);

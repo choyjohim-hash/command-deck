@@ -1,3 +1,4 @@
+import {plate,collection} from './installed-art.js';
 import { linearLight } from "./luminaires.js";
 import {
   BoxGeometry, CanvasTexture, Color, CylinderGeometry, Fog, Group,
@@ -356,6 +357,11 @@ export function createRoom(onMaterialLoad) {
     frame.scale.setScalar(scale);
     box(3.37, 1.86, 0.086, 0, 0, 0, steel, frame, 0.028);
     box(3.27, 1.76, 0.016, 0, 0, 0.047, black, frame, 0.008);
+    if(typeof CINEMA!=='undefined'&&CINEMA){
+      const id=wallPanels.findIndex(v=>v.art===art);
+      collection(frame,id,['Music and performance','ABRSM Grade 6','EchoFlow','Process systems','Trust the signal','Carbon capture','Industry 4.0','Joel Choy'][id],onMaterialLoad);
+      scene.add(frame);continue;
+    }
     const graphic = texture(840, 440, (context, width, height) => drawWallArt(context, width, height, art));
     const print = new Mesh(new PlaneGeometry(3.18, 1.67),
       new MeshBasicMaterial({ map: graphic, toneMapped: false }));
@@ -411,6 +417,10 @@ export function createRoom(onMaterialLoad) {
     [poolTerrace.threshold - 0.183, poolTerrace.center, -Math.PI / 2, "COMMAND DECK"],
     [reception.center, reception.threshold + 0.183, 0, "RECEPTION"]
   ]) {
+    if(typeof CINEMA!=='undefined'&&CINEMA){
+      const marker=plate(2.72,.37,label);marker.position.set(x,3.76,z);
+      marker.rotation.y=angle;scene.add(marker);continue;
+    }
     const face = texture(730,112,(ctx,w,h)=>{
         ctx.fillStyle = "#15252d";
         ctx.fillRect(0, 0, w, h);
